@@ -59,9 +59,14 @@ class Reports
 
     public function health()
     {
-        $db = DB::selectOne('select 1 as value')->value;
-        $redis = Redis::connection()->ping();
+        // Do not expose connection errors or let an unavailable queue mask a healthy database.
+        $database = rescue(fn () => (bool) DB::selectOne('select 1 as value')->value, false, report: false);
+        $redis = rescue(fn () => (bool) Redis::connection()->ping(), false, report: false);
 
-        return ['database' => (bool) $db, 'redis' => (bool) $redis, 'live_sms' => false];
+        return response()->json([
+            'database' => $database,
+            'redis' => $redis,
+            'live_sms' => (bool) config('lala.pilot'),
+        ], $database && $redis ? 200 : 503)->header('Cache-Control', 'no-store');
     }
 }

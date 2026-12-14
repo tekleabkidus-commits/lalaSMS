@@ -1,6 +1,36 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
+test("sign-in identifies the timed-out step without resubmitting a password", async ({
+  page,
+}) => {
+  let attempts = 0;
+  await page.route("**/console/me", (route) => route.fulfill({ status: 401 }));
+  await page.route("**/csrf", (route) => route.fulfill({ status: 504 }));
+  await page.route("**/login", (route) => {
+    attempts++;
+    return route.fulfill({ status: 504 });
+  });
+  await page.goto("/");
+  await page.getByLabel("Email address").fill("test@example.com");
+  await page.getByLabel("Password", { exact: true }).fill(randomUUID());
+  const submit = page.getByRole("button", { name: "Sign in" });
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "secure session timed out (504)",
+  );
+  expect(attempts).toBe(0);
+
+  await page.route("**/csrf", (route) =>
+    route.fulfill({ json: { token: "test" } }),
+  );
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Sign-in timed out (504)",
+  );
+  expect(attempts).toBe(1);
+});
+
 test("owner creates a tenant and tenant manages consent", async ({ page }) => {
   const email = randomUUID() + "@example.com",
     recipient = randomUUID() + "@example.com",

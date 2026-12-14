@@ -18,7 +18,9 @@ APP_NAME=LalaSMS
 APP_ENV=staging
 APP_DEBUG=false
 DB_CONNECTION=pgsql
-CACHE_STORE=redis
+APP_MAINTENANCE_DRIVER=cache
+APP_MAINTENANCE_STORE=database
+CACHE_STORE=database
 QUEUE_CONNECTION=redis
 SESSION_DRIVER=database
 SESSION_ENCRYPT=true
@@ -30,7 +32,7 @@ LALA_BOOTSTRAP_EMAIL=
 LALA_BOOTSTRAP_PASSWORD=
 ```
 
-Use one entry per key. Keep database sessions for the console and Redis for cache and queues. Keep the Cloud-managed database and Redis connection details. The last two lines are temporary. Fill them before the initial deployment. Enter secrets only in the private environment settings. Keep them out of Git, build commands, command history and screenshots.
+Use one entry per key. PostgreSQL stores sessions, rate limits and the maintenance flag. Redis handles background work. Keep the Cloud-managed database and Redis connection details. The last two lines are temporary. Fill them before the initial deployment. Enter secrets only in the private environment settings. Keep them out of Git, build commands, command history and screenshots.
 
 ## 3. Build and deploy
 
@@ -68,6 +70,16 @@ Laravel Cloud can finish migrations and create an owner before a startup check f
 This creates the owner if none exists. For an existing installation it only rotates the password when there is a single platform owner who is active and whose email matches. A change invalidates that owner's database sessions, API tokens and password reset links. MFA stays enabled. Save the new credentials privately, verify sign-in, then remove the bootstrap settings and the entire owner command. Keep the migration command.
 
 For the PHP 8.6 session handler error on older builds, deploy the current main branch with its committed Composer lock file. Laravel 13.46 includes the session ID methods required by PHP 8.6. Confirm the deployment uses the new commit and the Composer install step. Keep the /up probe enabled.
+
+## Sign-in timeout (HTTP 504)
+
+The login page can load from static files even when Laravel is waiting on a service. The startup check at `/up` skips maintenance and session checks. A 504 does not tell you whether the password was accepted.
+
+1. In **Environment**, check that `CACHE_STORE`, `APP_MAINTENANCE_STORE` and `SESSION_DRIVER` each appear once with the value `database`. Use `APP_MAINTENANCE_DRIVER=cache` and `QUEUE_CONNECTION=redis`. Save and deploy the latest `main` commit. The existing migrations create the shared cache and session tables.
+2. Reload the page before retrying sign-in. If the session request timed out, the browser did not submit the password. If the sign-in request timed out, reloading checks for an existing session.
+3. In **Commands**, run `php artisan lala:check` once. It checks database connectivity, session reads, maintenance status, a temporary rate limit counter, and Redis separately. It prints status and timing without connection strings. A failed check gives the command a nonzero exit code. Keep it out of the deploy commands.
+4. If only Redis fails, the console can still work. Verify that the private Redis service is connected to this environment with its managed credentials and TLS settings. Wait for `/ready` to return 200 before relying on queues. While Redis is unavailable, the readiness endpoint returns 503 with `"redis":false` when the database checks succeed.
+5. If the database fails, check the attached PostgreSQL instance first. If the database works but sessions or rate limits fail, check `php artisan migrate:status` and the effective drivers shown by the command. If all checks pass, inspect **Monitoring** for the time, path and status of `GET /csrf`, `POST /login` and `GET /console/me`. Keep request bodies, cookies and tokens private.
 
 ## Common issues
 

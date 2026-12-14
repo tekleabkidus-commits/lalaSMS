@@ -7,8 +7,39 @@ use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
+
+Artisan::command('lala:check', function () {
+    // Run outside HTTP middleware so a broken cache cannot hide the other results.
+    $maintenance = config('app.maintenance.driver') === 'cache'
+        ? config('app.maintenance.store') : config('app.maintenance.driver');
+    $checks = [
+        'Database ('.config('database.default').')' => fn () => (bool) DB::selectOne('select 1 as value')->value,
+        'Sessions ('.config('session.driver').')' => fn () => session()->getHandler()->read(Str::random(40)) !== false,
+        'Maintenance off ('.$maintenance.')' => fn () => ! app()->isDownForMaintenance(),
+        'Rate limits ('.config('cache.default').')' => function () {
+            $key = 'lala:check:'.Str::uuid();
+            $hits = RateLimiter::hit($key, 30);
+            RateLimiter::clear($key);
+
+            return $hits === 1;
+        },
+        'Redis' => fn () => (bool) Redis::connection()->ping(),
+    ];
+    $failed = false;
+    foreach ($checks as $label => $check) {
+        $start = hrtime(true);
+        // Connection exceptions may contain private hostnames and credentials.
+        $ok = rescue($check, false, report: false);
+        $this->line(sprintf('%s %s (%d ms)', $ok ? 'OK' : 'FAIL', $label, (hrtime(true) - $start) / 1e6));
+        $failed = $failed || ! $ok;
+    }
+
+    return $failed ? 1 : 0;
+})->purpose('Check the console and Redis connections without signing in or sending messages');
 
 Artisan::command('lala:owner {email}', function () {
     $email = strtolower($this->argument('email'));

@@ -26,6 +26,14 @@ export async function request(
     body: form ? data : JSON.stringify(data),
   });
   const payload: Row = await res.json().catch(() => ({}));
+  if (res.status === 504 && path === "/csrf")
+    throw Error(
+      "Starting a secure session timed out (504). Reload the page and try again.",
+    );
+  if (res.status === 504 && path === "/login")
+    throw Error(
+      "Sign-in timed out (504). Reload the page to check whether you’re signed in.",
+    );
   if (res.status === 419) csrf = "";
   if (!res.ok)
     throw Error(

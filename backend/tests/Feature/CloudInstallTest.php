@@ -4,13 +4,61 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\DatabaseSessionHandler;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 class CloudInstallTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_database_cache_keeps_login_and_throttling_available_during_a_redis_outage(): void
+    {
+        config([
+            'cache.default' => 'database',
+            'app.maintenance.driver' => 'cache',
+            'app.maintenance.store' => 'database',
+            'session.driver' => 'database',
+            'session.encrypt' => true,
+            'lala.pilot' => [],
+        ]);
+        $this->app['session']->forgetDrivers();
+        $this->app->forgetInstance('session.store');
+        Redis::shouldReceive('connection')->twice()->andThrow(new \RuntimeException('private connection details'));
+        $owner = User::factory()->create(['role' => 'owner']);
+        $credentials = ['email' => $owner->email, 'password' => 'password'];
+
+        $this->getJson('/csrf')->assertOk()->assertJsonStructure(['token']);
+        $this->postJson('/login', $credentials)->assertOk();
+        $this->getJson('/console/me')->assertOk()->assertJsonPath('role', 'owner');
+        $this->postJson('/logout')->assertOk();
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/login', ['email' => $owner->email, 'password' => 'wrong'])->assertUnauthorized();
+        }
+        $this->postJson('/login', $credentials)->assertTooManyRequests();
+        $this->getJson('/ready')->assertServiceUnavailable()->assertExactJson([
+            'database' => true, 'redis' => false, 'live_sms' => false,
+        ]);
+        $this->artisan('lala:check')
+            ->expectsOutputToContain('OK Sessions (database)')
+            ->expectsOutputToContain('OK Maintenance off (database)')
+            ->expectsOutputToContain('OK Rate limits (database)')
+            ->expectsOutputToContain('FAIL Redis')
+            ->doesntExpectOutputToContain('private connection details')
+            ->assertFailed();
+    }
+
+    public function test_readiness_and_diagnostics_with_healthy_services(): void
+    {
+        Redis::shouldReceive('connection->ping')->twice()->andReturn(true);
+        config(['lala.pilot' => []]);
+        $this->getJson('/ready')->assertOk()->assertExactJson([
+            'database' => true, 'redis' => true, 'live_sms' => false,
+        ]);
+        $this->artisan('lala:check')->expectsOutputToContain('OK Redis')->assertSuccessful();
+    }
 
     public function test_owner_creation_is_noninteractive_and_never_resets_or_adds_another_owner(): void
     {
@@ -55,7 +103,7 @@ class CloudInstallTest extends TestCase
         $token = $this->getJson('/csrf')->assertOk()->json('token');
         $this->assertNotEmpty($token);
         $handler = app('session.store')->getHandler();
-        $this->assertInstanceOf(\Illuminate\Session\DatabaseSessionHandler::class, $handler);
+        $this->assertInstanceOf(DatabaseSessionHandler::class, $handler);
         $this->assertTrue(method_exists($handler, 'create_sid'));
         $this->assertTrue($handler->validateId(session()->getId()));
         $this->assertStringNotContainsString($token, base64_decode(DB::table('sessions')->where('id', session()->getId())->value('payload')));

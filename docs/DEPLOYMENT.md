@@ -16,7 +16,9 @@ Use patched PHP 8.4 with pdo_pgsql, Redis, pcntl, posix, XML, ZIP, curl, mbstrin
 | DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD | managed connection details or DB_URL |
 | DB_SSLMODE | verify-full with the trusted server CA and matching host |
 | REDIS_URL | private Redis connection with TLS |
-| CACHE_STORE, QUEUE_CONNECTION | redis |
+| CACHE_STORE, APP_MAINTENANCE_STORE | database |
+| APP_MAINTENANCE_DRIVER | cache |
+| QUEUE_CONNECTION | redis |
 | SESSION_DRIVER, SESSION_ENCRYPT, SESSION_SECURE_COOKIE | database, true, true |
 | LOG_CHANNEL, LOG_LEVEL | stderr, warning |
 | MAIL_MAILER and provider settings | verified transactional mail for password resets |
