@@ -6,3 +6,19 @@ use Illuminate\Support\Facades\Route;
 Route::post('gateway/enroll', [Gateway::class, 'enroll'])->middleware('throttle:10,1');
 Route::post('gateway/heartbeat', [Gateway::class, 'heartbeat'])->middleware('throttle:120,1');
 Route::post('gateway/rotate', [Gateway::class, 'heartbeat'])->middleware('throttle:10,1');
+use App\Access;
+use App\Http\Controllers\Campaigns;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('v1')->group(function () {
+    Route::middleware(Access::class.':tenant,campaigns')->group(function () {
+        Route::post('messages', [Campaigns::class, 'submit']);
+        Route::get('senders', [Campaigns::class, 'senders']);
+        Route::delete('messages/{id}', [Campaigns::class, 'cancel']);
+    });
+    foreach (['campaigns', 'messages'] as $resource) {
+        Route::get($resource.'/{id}', [Campaigns::class, 'show'])->middleware(Access::class.':tenant,reports');
+    }
+    Route::get('balance', fn (Request $r) => DB::table('tenants')->select('balance', 'free_segments', 'credit_limit', 'price')->find($r->user()->tenant_id))->middleware(Access::class.':tenant,billing');
+});

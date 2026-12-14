@@ -88,3 +88,31 @@ Route::middleware(['auth', Access::class.':tenant,campaigns'])->prefix('console'
     Route::post('campaigns/{id}', [Campaigns::class, 'change']);
     Route::post('messages/{id}/cancel', [Campaigns::class, 'cancel']);
 });
+use App\Domain\Messaging\MessageState;
+use App\Domain\Messaging\Simulation;
+
+Route::middleware(['auth', Access::class.':platform,simulate', 'throttle:60,1'])->prefix('console')->group(function () {
+    Route::post('simulate/{id}', fn (Simulation $s, int $id) => $s->dispatch($id));
+    Route::post('callback/{attempt}', function (Request $r, Simulation $s, string $attempt) {
+        $state = $r->validate(['state' => 'required|in:sent,delivered,temporarily_failed,permanently_failed,unconfirmed'])['state'];
+
+        return $s->callback($attempt, MessageState::from($state));
+    })->whereUuid('attempt');
+});
+Route::middleware(['auth', Access::class.':tenant,tokens'])->prefix('console')->group(function () {
+    Route::get('tokens', fn (Request $r) => $r->user()->tokens()->select('id', 'name', 'abilities', 'last_used_at', 'expires_at')->paginate(50));
+    Route::post('tokens', function (Request $r) {
+        $d = $r->validate(['name' => 'required|string|max:80', 'abilities' => 'required|array', 'abilities.*' => 'in:campaigns,reports,billing', 'days' => 'required|integer|between:1,90']);
+        abort_if(array_diff($d['abilities'], Access::abilities($r->user())), 403);
+        $token = $r->user()->createToken($d['name'], $d['abilities'], now()->addDays((int) $d['days']));
+        Access::audit('token.created', $token->accessToken->id);
+
+        return ['credential' => $token->plainTextToken];
+    });
+    Route::post('tokens/{id}', function (Request $r, int $id) {
+        abort_unless($r->user()->tokens()->where('id', $id)->delete(), 404);
+        Access::audit('token.revoked', $id);
+
+        return ['ok' => true];
+    });
+});

@@ -1,7 +1,10 @@
 <?php
 
+use App\Domain\Messaging\MessageState;
+use App\Domain\Messaging\Simulation;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('lala:owner {email}', function () {
@@ -12,3 +15,10 @@ Artisan::command('lala:owner {email}', function () {
     $this->info('Platform owner created.');
 });
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
+Schedule::call(function () {
+    DB::table('campaigns')->where('status', 'scheduled')->where('scheduled_at', '<=', now())->update(['status' => 'active']);
+    $service = app(Simulation::class);
+    foreach (DB::table('attempts')->where('state', 'dispatching')->where('updated_at', '<', now()->subMinutes(5))->pluck('id') as $id) {
+        $service->callback($id, MessageState::Unknown, true);
+    }
+})->name('reconcile')->everyMinute()->withoutOverlapping();

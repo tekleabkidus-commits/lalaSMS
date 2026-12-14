@@ -8,3 +8,5 @@ Next implement scoped accounts and management APIs. No live sending or deploymen
 PR #2, foundation commit b0422fa214d266f0f5e145559b938b4ddbdc217a. PostgreSQL schema, web session authentication, platform and tenant role checks, suspension and wallet adjustment APIs. PHPUnit 6 tests, 30 assertions passed. Next device enrollment, inventory and portal integration.
 
 After 2576de9 on PR #2, device enrollment, rotating hashed credentials, heartbeats, dedicated/shared assignment controls and native Compose monitoring are implemented. Contact intake and draft API added. PHPUnit passed 7 tests / 42 assertions. Android debug build, signature verification and 1 JVM test passed. No emulator or pilot tested. Next validate intake and implement dispatch simulation.
+
+After 8d78d76 on PR #2, simulated handoff, immutable charges, reconciliation, consent checks, cancellation and scoped Sanctum HTTP APIs passed 13 tests / 110 assertions overall. Android staging, unsigned release and instrumentation APK builds passed. Next implement backoffice workflows, delivery webhooks and browser testing.
