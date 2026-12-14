@@ -1,6 +1,8 @@
 # LalaSMS
 
-Laravel + React administration and Kotlin Android monitoring for consent-based messaging. This development version uses simulated submissions, receipts and charges. **No APK in this branch can send SMS.** Never use real recipient data for testing. No operator rate, delivery guarantee or branded sender identity is assumed.
+**[Download LalaSMS Pilot 0.3.0 for Android](https://github.com/tekleabkidus-commits/lalaSMS/raw/refs/heads/main/Applications%20of%20Android/LalaSMS-0.3.0.apk)** · [Applications of Android](Applications%20of%20Android/) · [Design files and screenshots](docs/design/LalaSMS-UI.zip)
+
+Laravel and React administration with an Android SMS pilot. **Staging can send billable texts on a dedicated test phone.** Debug and unsigned release still monitor simulated traffic. Business phone jobs are disabled by default. Read the [pilot setup and limitations](docs/PILOT.md) before installing. MMS media is unsupported.
 
 ## Local development
 
