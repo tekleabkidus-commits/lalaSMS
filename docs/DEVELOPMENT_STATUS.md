@@ -24,3 +24,7 @@ After 0f6cb26, added owner-only SIM policies, pool grouping, contact group and t
 `a3295bca289e6ff6941b7f8602561e9c8bc5dbd8` on `feat/lalasms-core` in [PR #2](https://github.com/tekleabkidus-commits/lalaSMS/pull/2). The following documentation commit adds operator instructions and a smoke check. Use `git rev-parse HEAD` for the documentation tip.
 
 Local deployment rehearsal passed from a clean archive. See [results](TEST_RESULTS.md). No external deployment, live SMS permission, production key or physical pilot. Next implement durable device acknowledgement and run restart instrumentation as described in [handover](HANDOVER.md). [Remaining release gates](ROADMAP.md) are open.
+
+## Journal synchronization
+
+After `1774cb6` on PR #2, unacknowledged simulated events are retained and scoped to the enrolled device. Android persists each batch before acknowledging it. Replay and cross-device denial passed in the 20-test PHP suite (178 assertions). Local Gradle builds and the JVM test were rerun. Check the GitHub journal job for emulator results. Next run the physical-device checklist under approved pilot conditions. No transport, hosted deployment or signing key is enabled.

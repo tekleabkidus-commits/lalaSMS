@@ -91,11 +91,10 @@ class Sync(private val context: Context) {
         val result = post(prefs.getString("host",null)!!,"heartbeat",health(),String(key))
         check(!result.getBoolean("live_sms"))
         val history = result.getJSONArray("simulation_history")
-        Journal(context).use { journal ->
-            repeat(history.length()) {
-                val row = history.getJSONObject(it)
-                journal.reconcile(row.getString("id"),row.getString("state"))
-            }
+        if (history.length()>0) {
+            val events = Journal(context).use { journal -> journal.persist(history) }
+            // If the network fails after commit, the server repeats unacknowledged events.
+            post(prefs.getString("host",null)!!,"journal",JSONObject().put("events",events),String(key))
         }
         val release = result.optJSONObject("release")
         val notice = if (release != null && release.getString("version") != BuildConfig.VERSION_NAME)

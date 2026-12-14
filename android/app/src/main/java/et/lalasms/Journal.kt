@@ -1,6 +1,7 @@
 package et.lalasms
 
 import android.content.Context
+import org.json.JSONArray
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
@@ -28,11 +29,28 @@ class Journal(context: Context, name: String = "gateway.db") : SQLiteOpenHelper(
     fun recover() {
         writableDatabase.execSQL("UPDATE jobs SET state=? WHERE state='dispatching'", arrayOf(recovery("dispatching")))
     }
+    fun persist(history: JSONArray): JSONArray {
+        val ids = JSONArray()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            repeat(history.length()) {
+                val row = history.getJSONObject(it)
+                reconcile(row.getString("id"),row.getString("state"))
+                ids.put(row.getLong("event_id"))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return ids
+    }
     fun reconcile(id: String, state: String) {
         val mapped = when (state) {
             "temporarily_failed", "permanently_failed" -> "failed"
             "dispatching", "unconfirmed", "sent", "delivered" -> state
-            else -> return
+            "accepted" -> return accept(id)
+            else -> error("Unknown event state")
         }
         // Older sync responses cannot undo a terminal state or reopen an uncertain attempt.
         accept(id)

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Messaging\MessageState;
 use App\Domain\Messaging\Simulation;
 use App\Domain\Messaging\Text;
 use App\Models\User;
@@ -182,5 +183,28 @@ class MessagingTest extends TestCase
         $this->withToken($token->plainTextToken)->getJson('/api/v1/messages/'.$id)->assertJsonPath('status', 'queued');
         $this->getJson('/api/v1/balance')->assertJsonPath('balance', 101);
         $this->deleteJson('/api/v1/messages/'.$id)->assertJsonPath('status', 'cancelled');
+    }
+
+    public function test_device_journal_acknowledgement_is_scoped_and_replayable()
+    {
+        $this->consent();
+        $id = $this->approve();
+        $attempt = app(Simulation::class)->dispatch($id)['attempt_id'];
+        $events = DB::table('receipts')->pluck('id')->all();
+        $key = Str::random(64);
+        DB::table('devices')->update(['credential' => hash('sha256', $key)]);
+        $other = Str::random(64);
+        DB::table('devices')->insert(['name' => 'other', 'credential' => hash('sha256', $other)]);
+        $this->withToken($other)->postJson('/api/gateway/journal', compact('events'))->assertNotFound();
+        $data = ['version' => 'test', 'local_pause' => false, 'battery' => 70, 'charging' => false, 'sims' => []];
+        foreach ([1, 2] as $_) {
+            $this->withToken($key)->postJson('/api/gateway/heartbeat', $data)->assertJsonCount(2, 'simulation_history');
+        }
+        foreach ([1, 2] as $_) {
+            $this->postJson('/api/gateway/journal', compact('events'))->assertJson(['acknowledged' => 2]);
+        }
+        $this->postJson('/api/gateway/heartbeat', $data)->assertJsonCount(0, 'simulation_history');
+        app(Simulation::class)->callback($attempt, MessageState::Sent);
+        $this->postJson('/api/gateway/heartbeat', $data)->assertJsonPath('simulation_history.0.state', 'sent');
     }
 }

@@ -22,3 +22,4 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('v1')->group(functi
     }
     Route::get('balance', fn (Request $r) => DB::table('tenants')->select('balance', 'free_segments', 'credit_limit', 'price')->find($r->user()->tenant_id))->middleware(Access::class.':tenant,billing');
 });
+Route::post('gateway/journal', [Gateway::class, 'heartbeat'])->middleware('throttle:120,1');

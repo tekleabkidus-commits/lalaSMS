@@ -39,6 +39,16 @@ class Gateway
         return DB::transaction(function () use ($r) {
             $device = DB::table('devices')->where('credential', hash('sha256', $r->bearerToken() ?? ''))->where('revoked', false)->lockForUpdate()->first();
             abort_unless($device, 401);
+            $events = DB::table('receipts')->join('attempts', 'attempts.id', '=', 'receipts.attempt_id')
+                ->join('sims', 'sims.id', '=', 'attempts.sim_id')->where('sims.device_id', $device->id);
+            if ($r->is('api/gateway/journal')) {
+                $ids = $r->validate(['events' => 'required|array|max:100', 'events.*' => 'integer|min:1|distinct'])['events'];
+                $mine = $events->whereIn('receipts.id', $ids)->pluck('receipts.id');
+                abort_unless($mine->count() === count($ids), 404);
+                DB::table('receipts')->whereIn('id', $mine)->whereNull('journaled_at')->update(['journaled_at' => now()]);
+
+                return ['acknowledged' => $mine->count()];
+            }
             $q = DB::table('devices')->where('id', $device->id);
             if ($r->is('api/gateway/rotate')) {
                 $key = Str::random(64);
@@ -65,9 +75,8 @@ class Gateway
             }
 
             // Only simulation metadata for this enrolled device. No recipient data or send jobs.
-            $attempts = DB::table('attempts')->join('sims', 'sims.id', '=', 'attempts.sim_id')
-                ->where('sims.device_id', $device->id)->orderByDesc('attempts.updated_at')->limit(100)
-                ->get(['attempts.id', 'attempts.state', 'sims.subscription']);
+            $attempts = $events->whereNull('receipts.journaled_at')->orderBy('receipts.id')->limit(100)
+                ->get(['receipts.id as event_id', 'receipts.attempt_id as id', 'receipts.state', 'sims.subscription']);
 
             return ['paused' => $device->paused, 'live_sms' => false, 'name' => $device->name, 'simulation_history' => $attempts, 'release' => DB::table('releases')->latest('id')->first()];
         });
