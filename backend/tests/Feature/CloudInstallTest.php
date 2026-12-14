@@ -14,10 +14,10 @@ class CloudInstallTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_database_cache_keeps_login_and_throttling_available_during_a_redis_outage(): void
+    public function test_login_stays_throttled_in_postgres_when_the_default_redis_cache_is_down(): void
     {
         config([
-            'cache.default' => 'database',
+            'cache.default' => 'redis',
             'app.maintenance.driver' => 'cache',
             'app.maintenance.store' => 'database',
             'session.driver' => 'database',
@@ -26,12 +26,13 @@ class CloudInstallTest extends TestCase
         ]);
         $this->app['session']->forgetDrivers();
         $this->app->forgetInstance('session.store');
-        Redis::shouldReceive('connection')->twice()->andThrow(new \RuntimeException('private connection details'));
+        Redis::shouldReceive('connection')->twice()->andThrow(new \RuntimeException('Connection timed out at private connection details'));
         $owner = User::factory()->create(['role' => 'owner']);
         $credentials = ['email' => $owner->email, 'password' => 'password'];
 
         $this->getJson('/csrf')->assertOk()->assertJsonStructure(['token']);
         $this->postJson('/login', $credentials)->assertOk();
+        $this->assertTrue(DB::table('cache')->where('key', 'like', '%login:%')->exists());
         $this->getJson('/console/me')->assertOk()->assertJsonPath('role', 'owner');
         $this->postJson('/logout')->assertOk();
         for ($i = 0; $i < 5; $i++) {
@@ -45,7 +46,7 @@ class CloudInstallTest extends TestCase
             ->expectsOutputToContain('OK Sessions (database)')
             ->expectsOutputToContain('OK Maintenance off (database)')
             ->expectsOutputToContain('OK Rate limits (database)')
-            ->expectsOutputToContain('FAIL Redis')
+            ->expectsOutputToContain('timed out')
             ->doesntExpectOutputToContain('private connection details')
             ->assertFailed();
     }

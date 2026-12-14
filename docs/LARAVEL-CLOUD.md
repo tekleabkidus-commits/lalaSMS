@@ -75,11 +75,15 @@ For the PHP 8.6 session handler error on older builds, deploy the current main b
 
 The login page can load from static files even when Laravel is waiting on a service. The startup check at `/up` skips maintenance and session checks. A 504 does not tell you whether the password was accepted.
 
-1. In **Environment**, check that `CACHE_STORE`, `APP_MAINTENANCE_STORE` and `SESSION_DRIVER` each appear once with the value `database`. Use `APP_MAINTENANCE_DRIVER=cache` and `QUEUE_CONNECTION=redis`. Save and deploy the latest `main` commit. The existing migrations create the shared cache and session tables.
+1. In **Environment**, keep `APP_MAINTENANCE_STORE=database`, `SESSION_DRIVER=database`, `APP_MAINTENANCE_DRIVER=cache` and `QUEUE_CONNECTION=redis`. Deploy the latest `main` commit. Laravel's rate limiter uses the shared PostgreSQL cache table even when the general `CACHE_STORE` is Redis. The existing migrations create the cache and session tables.
 2. Reload the page before retrying sign-in. If the session request timed out, the browser did not submit the password. If the sign-in request timed out, reloading checks for an existing session.
 3. In **Commands**, run `php artisan lala:check` once. It checks database connectivity, session reads, maintenance status, a temporary rate limit counter, and Redis separately. It prints status and timing without connection strings. A failed check gives the command a nonzero exit code. Keep it out of the deploy commands.
-4. If only Redis fails, the console can still work. Verify that the private Redis service is connected to this environment with its managed credentials and TLS settings. Wait for `/ready` to return 200 before relying on queues. While Redis is unavailable, the readiness endpoint returns 503 with `"redis":false` when the database checks succeed.
+4. Look for `OK Rate limits (database)`. If the command still shows `Rate limits (redis)`, verify the deployed revision and that any cached configuration was rebuilt with that revision. When only Redis fails, try signing in. The console works separately from the queue. While Redis is unavailable, `/ready` returns 503 with `"redis":false` when the database checks succeed.
 5. If the database fails, check the attached PostgreSQL instance first. If the database works but sessions or rate limits fail, check `php artisan migrate:status` and the effective drivers shown by the command. If all checks pass, inspect **Monitoring** for the time, path and status of `GET /csrf`, `POST /login` and `GET /console/me`. Keep request bodies, cookies and tokens private.
+
+### Redis recovery
+
+Check the private Redis-compatible resource in the same Laravel Cloud environment. Verify that it is running and attached. Check for stale custom `REDIS_URL` or `REDIS_HOST` values overriding the managed connection. For authentication or TLS errors, verify the managed credentials and TLS settings. Keep certificate verification enabled. After correcting the connection, deploy and run `php artisan lala:check` again. Confirm `OK Redis`, a 200 response at `/ready`, and an active `php artisan horizon:status` before relying on background delivery. If the default cache uses Redis, scheduler locks also depend on it.
 
 ## Common issues
 

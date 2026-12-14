@@ -20,7 +20,7 @@ Artisan::command('lala:check', function () {
         'Database ('.config('database.default').')' => fn () => (bool) DB::selectOne('select 1 as value')->value,
         'Sessions ('.config('session.driver').')' => fn () => session()->getHandler()->read(Str::random(40)) !== false,
         'Maintenance off ('.$maintenance.')' => fn () => ! app()->isDownForMaintenance(),
-        'Rate limits ('.config('cache.default').')' => function () {
+        'Rate limits ('.config('cache.limiter').')' => function () {
             $key = 'lala:check:'.Str::uuid();
             $hits = RateLimiter::hit($key, 30);
             RateLimiter::clear($key);
@@ -32,9 +32,24 @@ Artisan::command('lala:check', function () {
     $failed = false;
     foreach ($checks as $label => $check) {
         $start = hrtime(true);
-        // Connection exceptions may contain private hostnames and credentials.
-        $ok = rescue($check, false, report: false);
-        $this->line(sprintf('%s %s (%d ms)', $ok ? 'OK' : 'FAIL', $label, (hrtime(true) - $start) / 1e6));
+        $reason = '';
+        try {
+            $ok = $check();
+        } catch (Throwable $e) {
+            $ok = false;
+            // Only print known categories. Raw exceptions can contain connection secrets.
+            $message = strtolower($e->getMessage());
+            $reason = match (true) {
+                Str::contains($message, ['getaddrinfo', 'could not translate host', 'name resolution']) => ' - DNS lookup failed',
+                Str::contains($message, ['wrongpass', 'noauth', 'authentication failed']) => ' - authentication failed',
+                Str::contains($message, ['certificate verify failed', 'failed to enable crypto', 'ssl operation failed']) => ' - TLS failed',
+                str_contains($message, 'connection refused') => ' - connection refused',
+                Str::contains($message, ['timed out', 'timeout expired']) => ' - timed out',
+                str_contains($message, 'read error') => ' - read failed',
+                default => '',
+            };
+        }
+        $this->line(sprintf('%s %s (%d ms)%s', $ok ? 'OK' : 'FAIL', $label, (hrtime(true) - $start) / 1e6, $reason));
         $failed = $failed || ! $ok;
     }
 

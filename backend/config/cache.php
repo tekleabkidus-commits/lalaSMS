@@ -17,6 +17,9 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    // Share request limits across app instances even if the default Redis cache is offline.
+    'limiter' => 'database',
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores
