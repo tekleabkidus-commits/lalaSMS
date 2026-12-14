@@ -72,6 +72,19 @@ class Sync(private val context: Context) {
             .put("charging",context.getSystemService(BatteryManager::class.java).isCharging)
             .put("local_pause",prefs.getBoolean("pause",true))
     }
+    // Android segment preview uses the selected subscription and never submits a message.
+    @Suppress("DEPRECATION")
+    fun preview(subscription: Int, body: String): Int {
+        val manager = if (android.os.Build.VERSION.SDK_INT >= 31)
+            context.getSystemService(android.telephony.SmsManager::class.java).createForSubscriptionId(subscription)
+        else android.telephony.SmsManager.getSmsManagerForSubscriptionId(subscription)
+        return manager.divideMessage(body).size
+    }
+    @SuppressLint("MissingPermission")
+    fun signal(subscription: Int): Int? = runCatching {
+        context.getSystemService(android.telephony.TelephonyManager::class.java)
+            .createForSubscriptionId(subscription).signalStrength?.level
+    }.getOrNull()
     fun heartbeat() {
         val bytes = Base64.decode(prefs.getString("key",null)!!,Base64.NO_WRAP)
         val key = cipher(Cipher.DECRYPT_MODE,bytes.copyOf(12)).doFinal(bytes,12,bytes.size-12)
@@ -84,7 +97,11 @@ class Sync(private val context: Context) {
                 journal.reconcile(row.getString("id"),row.getString("state"))
             }
         }
-        prefs.edit().putBoolean("remote",result.getBoolean("paused")).putString("last",Date().toString()).apply()
+        val release = result.optJSONObject("release")
+        val notice = if (release != null && release.getString("version") != BuildConfig.VERSION_NAME)
+            "Published version " + release.getString("version") + " · SHA-256 " + release.getString("sha256")
+        else null
+        prefs.edit().putString("notice",notice).putBoolean("remote",result.getBoolean("paused")).putString("last",Date().toString()).apply()
     }
 }
 class Monitor(context: Context, params: WorkerParameters): Worker(context,params) {

@@ -20,6 +20,13 @@ final class Simulation
             $campaign = DB::table('campaigns')->lockForUpdate()->find($initial->campaign_id);
             $m = DB::table('messages')->lockForUpdate()->find($message);
             abort_unless($t->active && $m->status === 'queued' && in_array($campaign->status, ['active', 'scheduled']) && now()->gte($campaign->scheduled_at), 409, 'Campaign or message unavailable');
+            $hour = now($t->timezone)->hour;
+            if ($t->quiet_start !== null && $t->quiet_start !== $t->quiet_end) {
+                $quiet = $t->quiet_start < $t->quiet_end
+                    ? ($hour >= $t->quiet_start && $hour < $t->quiet_end)
+                    : ($hour >= $t->quiet_start || $hour < $t->quiet_end);
+                abort_if($quiet, 409, 'Tenant quiet hours');
+            }
             $contact = DB::table('contacts')->lockForUpdate()->find($m->contact_id);
             $allowed = DB::table('consents')->where('contact_id', $contact->id)->latest('id')->value('granted');
             if (! $allowed || DB::table('suppressions')->where(['tenant_id' => $t->id, 'phone' => $contact->phone])->exists()) {

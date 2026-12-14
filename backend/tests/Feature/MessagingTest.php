@@ -166,6 +166,21 @@ class MessagingTest extends TestCase
         $this->artisan('schedule:run')->assertSuccessful();
         $this->assertDatabaseHas('messages', ['id' => $id, 'status' => 'unconfirmed']);
         $this->postJson('/console/simulate/'.$id)->assertConflict();
-        $this->assertDatabaseCount('ledger',1);
+        $this->assertDatabaseCount('ledger', 1);
+    }
+
+    public function test_quiet_hours_and_status_api()
+    {
+        $this->consent();
+        $start = now('UTC')->hour;
+        $this->postJson('/console/settings', ['timezone' => 'UTC', 'quiet_start' => $start, 'quiet_end' => ($start + 2) % 24])->assertOk();
+        $id = $this->approve();
+        $this->actingAs(User::factory()->create(['role' => 'owner']))->postJson('/console/simulate/'.$id)->assertConflict();
+        $this->assertDatabaseCount('attempts', 0);
+        $token = $this->owner->createToken('integration', ['reports', 'campaigns', 'billing'], now()->addHour());
+        auth()->forgetGuards();
+        $this->withToken($token->plainTextToken)->getJson('/api/v1/messages/'.$id)->assertJsonPath('status', 'queued');
+        $this->getJson('/api/v1/balance')->assertJsonPath('balance', 101);
+        $this->deleteJson('/api/v1/messages/'.$id)->assertJsonPath('status', 'cancelled');
     }
 }

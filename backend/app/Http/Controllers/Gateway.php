@@ -69,7 +69,7 @@ class Gateway
                 ->where('sims.device_id', $device->id)->orderByDesc('attempts.updated_at')->limit(100)
                 ->get(['attempts.id', 'attempts.state', 'sims.subscription']);
 
-            return ['paused' => $device->paused, 'live_sms' => false, 'name' => $device->name, 'simulation_history' => $attempts];
+            return ['paused' => $device->paused, 'live_sms' => false, 'name' => $device->name, 'simulation_history' => $attempts, 'release' => DB::table('releases')->latest('id')->first()];
         });
     }
 
@@ -84,7 +84,8 @@ class Gateway
 
     public function policy(Request $r, int $id)
     {
-        $d = $r->validate(['phone' => 'required|regex:/^\+[1-9][0-9]{7,14}$/', 'per_minute' => 'required|integer|between:0,100000', 'evidence' => 'required|string|max:255', 'shared' => 'required|boolean']);
+        abort_unless($r->user()->role === 'owner', 403);
+        $d = $r->validate(['pool' => 'nullable|string|max:80', 'phone' => 'required|regex:/^\+[1-9][0-9]{7,14}$/', 'per_minute' => 'required|integer|between:0,100000', 'evidence' => 'required|string|max:255', 'shared' => 'required|boolean']);
 
         return DB::transaction(function () use ($d, $id) {
             $sim = DB::table('sims')->lockForUpdate()->find($id);

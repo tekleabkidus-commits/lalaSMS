@@ -143,3 +143,26 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
     Route::get('console/notifications', [Reports::class, 'notifications'])->middleware(Access::class.':both,reports');
 });
 Route::get('ready', [Reports::class, 'health'])->middleware('throttle:120,1');
+Route::middleware(['auth', Access::class.':tenant,staff'])->prefix('console')->group(function () {
+    Route::get('settings', fn (Request $r) => DB::table('tenants')->where('id', $r->user()->tenant_id)->select('id', 'name', 'timezone', 'quiet_start', 'quiet_end')->paginate());
+    Route::post('settings', function (Request $r) {
+        $d = $r->validate(['timezone' => 'required|timezone', 'quiet_start' => 'required|integer|between:0,23', 'quiet_end' => 'required|integer|between:0,23']);
+        DB::table('tenants')->where('id', $r->user()->tenant_id)->update($d);
+        Access::audit('settings.updated');
+
+        return ['ok' => true];
+    });
+});
+Route::middleware(['auth', Access::class.':platform,devices'])->prefix('console')->group(function () {
+    Route::get('releases', fn () => DB::table('releases')->orderByDesc('id')->paginate(50));
+    Route::post('releases', function (Request $r) {
+        abort_unless($r->user()->role === 'owner', 403);
+        $d = $r->validate(['version' => 'required|string|max:50|unique:releases', 'sha256' => 'required|regex:/^[a-f0-9]{64}$/D', 'notes' => 'required|string|max:1024']);
+        $id = DB::table('releases')->insertGetId($d);
+        Access::audit('release.recorded', $id);
+
+        return compact('id');
+    });
+    Route::get('pools', fn () => DB::table('sims')->whereNotNull('pool')->selectRaw('pool,count(*) as total,count(*) filter(where available and approved) as available_approved')->groupBy('pool')->orderBy('pool')->paginate(50));
+});
+Route::get('console/groups', fn (Request $r) => DB::table('contacts')->where('tenant_id', $r->user()->tenant_id)->whereNotNull('group_name')->where('group_name', '!=', '')->selectRaw('group_name,count(*) as contacts')->groupBy('group_name')->orderBy('group_name')->paginate(50))->middleware(['auth', Access::class.':tenant,contacts']);

@@ -230,14 +230,28 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       });
       add("Revoke", path, undefined, { action: "revoke" });
     }
-    if (page === "sims" && can("billing"))
-      add("Set policy", path, "phone per_minute evidence shared");
+    if (page === "sims" && user.role === "owner")
+      add("Set policy", path, "phone per_minute evidence shared pool?");
     if (page === "assignments" && r.active)
       add("Unassign", page, undefined, {
         active: false,
         tenant_id: r.tenant_id,
         sim_id: r.sim_id,
       });
+    if (page === "templates" && can("campaigns"))
+      add(
+        "Use template",
+        "campaigns",
+        "name assignment_id phones? group_name? scheduled_at?",
+        { body: r.body },
+      );
+    if (page === "groups" && can("campaigns"))
+      add(
+        "Draft campaign",
+        "campaigns",
+        "name assignment_id body scheduled_at?",
+        { group_name: r.group_name },
+      );
     if (page === "contacts") {
       add("Record consent", path, "source", { granted: true });
       add("Opt out", path, "source", { granted: false });
@@ -370,15 +384,17 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
                   Import
                 </button>
               )}
-              {create && (page !== "campaigns" || can("campaigns")) && (
-                <button
-                  className="primary"
-                  onClick={() => open(create, page, fields)}
-                >
-                  <Plus size={17} />
-                  {create}
-                </button>
-              )}
+              {create &&
+                (page !== "releases" || user.role === "owner") &&
+                (page !== "campaigns" || can("campaigns")) && (
+                  <button
+                    className="primary"
+                    onClick={() => open(create, page, fields)}
+                  >
+                    <Plus size={17} />
+                    {create}
+                  </button>
+                )}
             </div>
           </div>
           {error ? (

@@ -24,7 +24,8 @@ class Admin
             return ['states' => $states, 'campaigns' => $scope('campaigns')->count(), 'contacts' => $scope('contacts')->count(), 'online' => $t ? null : DB::table('devices')->where('revoked', false)->where('last_seen', '>', now()->subMinutes(3))->count(), 'tenants' => $t ? null : DB::table('tenants')->count(), 'daily' => $scope('messages')->where('created_at', '>=', today()->subDays(6))->selectRaw('date(created_at) as day,count(*) as total')->groupByRaw('date(created_at)')->get()];
         }
         $q = match ($page) {
-            'tenants','billing' => DB::table('tenants')->when($t, fn ($q) => $q->where('id', $t)),
+            'tenants' => DB::table('tenants')->select('id', 'name', 'active', 'created_at'),
+            'billing' => DB::table('tenants')->when($t, fn ($q) => $q->where('id', $t)),
             'devices' => DB::table('devices')->select('id', 'name', 'last_seen', 'paused', 'revoked', 'health'),
             'sims' => DB::table('sims'),
             'staff' => DB::table('users')->where('tenant_id', $t)->select('id', 'name', 'email', 'role', 'active'),

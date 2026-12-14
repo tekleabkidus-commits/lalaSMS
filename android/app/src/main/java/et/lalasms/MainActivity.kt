@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
         val sync = remember { Sync(applicationContext) }
         val prefs = sync.prefs
         var host by remember { mutableStateOf(prefs.getString("host","")!!) }
+        var previewText by remember { mutableStateOf("") }
         var code by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("Offline") }
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
             Text("LalaSMS",style=MaterialTheme.typography.headlineLarge)
             Text("Gateway v${BuildConfig.VERSION_NAME} · Simulation only",color=MaterialTheme.colorScheme.primary)
             Text(status)
+            prefs.getString("notice",null)?.let { Text(it) }
             if (!paired) {
                 OutlinedTextField(host,{ host=it },label={ Text("HTTPS server") },singleLine=true)
                 OutlinedTextField(code,{ code=it },label={ Text("Activation code") },singleLine=true,visualTransformation=PasswordVisualTransformation())
@@ -91,8 +93,16 @@ class MainActivity : ComponentActivity() {
             Text("Battery ${health.getInt("battery")}% · ${health.getDouble("temperature")} °C · Charging ${health.getBoolean("charging")}")
             OutlinedButton(onClick={ permission.launch(Manifest.permission.READ_PHONE_STATE) }) { Text("Discover SIMs") }
             val sims = health.getJSONArray("sims")
+            if (sims.length()>0) OutlinedTextField(previewText,{ previewText=it.take(1600) },label={ Text("Segment preview only") })
             repeat(sims.length()) {
                 val sim = sims.getJSONObject(it)
+                val subscription = sim.getInt("subscription")
+                val signal = sync.signal(subscription)
+                if (signal != null) Text("Signal: $signal/4")
+                if (previewText.isNotEmpty()) {
+                    val parts = runCatching { sync.preview(subscription,previewText) }.getOrNull()
+                    Text("Segments: ${parts ?: "Unavailable"}")
+                }
                 Text("Slot ${sim.getInt("slot")+1} · ${sim.getString("operator")} · #${sim.getInt("subscription")}")
             }
             Text("Simulation journal",style=MaterialTheme.typography.titleLarge)

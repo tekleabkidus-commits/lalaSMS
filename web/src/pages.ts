@@ -56,6 +56,22 @@ export const pages: Record<string, Page> = {
     "phone name group_name?",
   ],
   templates: ["Templates", BookOpen, "contacts", "New template", "name body"],
+  groups: ["Contact groups", Users, "contacts"],
+  pools: ["SIM pools", CardSim, "devices"],
+  releases: [
+    "App releases",
+    Smartphone,
+    "devices",
+    "Record release",
+    "version sha256 notes",
+  ],
+  settings: [
+    "Settings",
+    Settings2,
+    "staff",
+    "Quiet hours",
+    "timezone quiet_start quiet_end",
+  ],
   consents: ["Consent log", ShieldCheck, "contacts"],
   suppressions: ["Opt-outs", Ban, "contacts"],
   senders: ["Sender numbers", Radio, "campaigns"],
@@ -85,7 +101,11 @@ export const pages: Record<string, Page> = {
   audit: ["Audit log", ScrollText, "audit"],
 };
 export function navigation(user: User) {
-  return Object.keys(pages).filter((k) => user.abilities.includes(pages[k][2]));
+  return Object.keys(pages).filter(
+    (k) =>
+      (k !== "settings" || user.tenant_id !== null) &&
+      user.abilities.includes(pages[k][2]),
+  );
 }
 export type Dialog = {
   title: string;
@@ -108,5 +128,8 @@ export const help: Record<string, string> = {
   source: "Document the consent or opt-out source",
   evidence: "Operator approval reference for this simulation",
   shared: "Permit more than one tenant",
+  timezone: "IANA time zone, e.g. Africa/Addis_Ababa",
+  quiet_start: "Local hour 0–23",
+  quiet_end: "Hour 0–23. Matching start and end disables quiet hours.",
   per_minute: "Approved segments per minute. Zero disables use.",
 };
