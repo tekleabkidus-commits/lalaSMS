@@ -4,6 +4,8 @@
 
 Laravel and React administration with an Android SMS pilot. **Staging can send billable texts on a dedicated test phone.** Debug and unsigned release still monitor simulated traffic. Business phone jobs are disabled by default. Read the [pilot setup and limitations](docs/PILOT.md) before installing. MMS media is unsupported.
 
+[Install on Laravel Cloud](docs/LARAVEL-CLOUD.md) using the **/backend** application directory. The web dashboard is bundled with Laravel.
+
 ## Local development
 
 Use a patched PHP 8.3+ CLI with PostgreSQL PDO, Redis, ZIP, pcntl, posix, XML, curl, mbstring, intl and standard Laravel extensions. Use Composer 2, Node 24, PostgreSQL 17 and Redis 7. Docker Compose is optional. Use the existing checkout.

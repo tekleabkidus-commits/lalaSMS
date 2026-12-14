@@ -29,6 +29,11 @@ jobs:
           coverage: none
       - run: cd ../backend && composer install -n && cp .env.example .env && php artisan key:generate
       - run: npm ci && npm audit --audit-level=high && npm test && npm run build
+      - name: Verify the Laravel Cloud dashboard matches the web build
+        run: |
+          for asset in dist/index.html dist/lala.svg dist/assets/*; do
+            cmp "$asset" "../backend/public/${asset#dist/}"
+          done
       - run: npx playwright install --with-deps chromium && npm run e2e
   android:
     runs-on: ubuntu-latest

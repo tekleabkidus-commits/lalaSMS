@@ -40,3 +40,10 @@ The journal update after `1774cb6` adds the twentieth PHPUnit test, a second SQL
 - Four Chromium workflows passed. Three load the exact staging interface files with a simulated Android message port. They cover onboarding, monitor mode, SMS text escaping, selection of a second SIM, confirmation, report details, retry drafts, theme switching and campaign review and pause. The other workflow exercises tenant setup and consent. Two web unit tests and the production web build passed.
 - Visual review used fixture data at 412, 360 and 320 CSS pixels wide. System bars, the keyboard and role requests are provided by Android. The device test and physical carrier checks are still outstanding. No live messages were sent.
 - Laravel passed 27 tests and 312 assertions, including a check that the campaign queue metadata omits message text and phone numbers.
+
+## Laravel Cloud application directory
+
+- Installed dependencies with development packages excluded from a clean export of the backend directory. PHP 8.4, Laravel 12, PostgreSQL 17 and Redis were used for the local rehearsal.
+- Applied all ten migrations, created one owner without an interactive prompt, removed both temporary settings and reapplied deployment commands. No duplicate owner was created. The scheduler ran, Horizon started and readiness reported healthy PostgreSQL and Redis with live sending disabled.
+- Chromium verified the compiled dashboard, owner login, CSRF, the Devices page and sign-out from one origin. The PHP suite passed 29 tests and 328 assertions. Both web unit tests and all four browser workflows passed.
+- These checks run outside the hosted Laravel Cloud account. Cloud resource connections, billing, external HTTPS and phone pairing require verification in the selected environment.

@@ -2,7 +2,7 @@
 
 ## Environment contract
 
-This is a simulation deployment procedure. No remote environment is provisioned. Use isolated Laravel Cloud applications, credentials, APP_KEY, databases, Redis and webhook approvals for staging and production. Connect the GitHub repository, select a reviewed revision and require the approval gate for production. Disable automatic production deploys. Use the repository root for the build and only `backend/public` as document root. If the hosting integration requires a Laravel project at root, package the built backend as the application root in a separate deployment pipeline first. Verify Cloud's monorepo and build-root settings before use. Never serve the repo root.
+For a GitHub import, follow the [Laravel Cloud setup guide](LARAVEL-CLOUD.md). This document covers staging operations and recovery. Use isolated Laravel Cloud applications, credentials, APP_KEY, databases, Redis and webhook approvals for staging and production. Connect the GitHub repository, select a reviewed revision and require the approval gate for production. Disable automatic production deploys. On Laravel Cloud select `/backend` as the application directory and use the included compiled web dashboard. Serve only the `public` directory inside it. Never serve the repo root.
 
 Use patched PHP 8.4 with pdo_pgsql, Redis, pcntl, posix, XML, ZIP, curl, mbstring and standard Laravel modules. Build with Node 24 and Composer 2. Attach PostgreSQL 17 with TLS and private managed Redis with no eviction of queue data. Use managed secrets. Never copy production records to development.
 
@@ -26,7 +26,7 @@ Set the environment before caching configuration. Enforce HTTPS, HSTS and host v
 
 ## Commands
 
-Configure these as build, deploy, worker, and scheduled commands respectively. Use a fresh build directory. If Cloud provides secrets only at runtime, move the optimize step to deploy. Run migrations once per deployment with a tested backup and no concurrent deploy.
+The following commands are for a separate pipeline running from the full repository root. For a Cloud deployment from `/backend`, use the [directory-specific build and deploy commands](LARAVEL-CLOUD.md#3-build-and-deploy). Use a fresh build directory. If Cloud provides secrets only at runtime, move the optimize step to deploy. Run migrations once per deployment with a tested backup and no concurrent deploy.
 
 ```sh
 ./scripts/build.sh
