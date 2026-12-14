@@ -121,7 +121,7 @@ class Admin
             abort_if($balance < -$t->credit_limit, 422);
             DB::table('tenants')->where('id', $t->id)->update(compact('balance'));
             DB::table('ledger')->insert(['tenant_id' => $t->id, 'request_key' => $key, 'amount' => $d['amount'], 'balance' => $balance, 'reason' => $d['reason']]);
-            Access::audit('wallet.adjusted',$key,$t->id);
+            Access::audit('wallet.adjusted', $key, $t->id);
 
             return compact('balance');
         });

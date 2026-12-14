@@ -60,3 +60,31 @@ Route::middleware(['auth', 'throttle:180,1'])->group(function () {
         Route::post("console/$path", [Admin::class, str_contains($path, '/') ? 'toggle' : $path])->middleware(Access::class.':'.$guard);
     }
 });
+
+use App\Http\Controllers\Gateway;
+
+Route::middleware(['auth', Access::class.':platform,devices'])->prefix('console')->group(function () {
+    Route::post('devices', [Gateway::class, 'create']);
+    Route::post('devices/{id}', [Gateway::class, 'control']);
+    Route::post('assignments', [Gateway::class, 'assign']);
+    Route::post('sims/{id}', [Gateway::class, 'policy'])->middleware(Access::class.':platform,billing');
+});
+use App\Http\Controllers\Campaigns;
+use App\Http\Controllers\Contacts;
+
+Route::middleware(['auth', Access::class.':tenant,contacts'])->prefix('console')->group(function () {
+    foreach (['contacts', 'consents', 'suppressions', 'templates'] as $page) {
+        Route::get($page, [Contacts::class, 'index'])->defaults('page', $page);
+    }
+    Route::post('contacts', [Contacts::class, 'save']);
+    Route::post('import', [Contacts::class, 'upload'])->middleware('throttle:5,1');
+    Route::post('contacts/{id}', [Contacts::class, 'consent']);
+    Route::post('templates', [Contacts::class, 'template']);
+});
+Route::middleware(['auth', Access::class.':tenant,campaigns'])->prefix('console')->group(function () {
+    Route::get('senders', [Campaigns::class, 'senders']);
+    Route::post('preview', [Campaigns::class, 'preview']);
+    Route::post('campaigns', [Campaigns::class, 'submit']);
+    Route::post('campaigns/{id}', [Campaigns::class, 'change']);
+    Route::post('messages/{id}/cancel', [Campaigns::class, 'cancel']);
+});
