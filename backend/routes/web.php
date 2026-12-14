@@ -25,7 +25,6 @@ Route::post('logout', function (Request $r) {
 
     return ['token' => csrf_token()];
 });
-Route::get('reset/{token}', fn (string $token) => redirect('/?'.http_build_query(['token' => $token, 'email' => request('email')])))->name('password.reset');
 Route::post('forgot', function (Request $r) {
     Password::sendResetLink($r->validate(['email' => 'required|email']));
 
@@ -49,7 +48,7 @@ Route::middleware(['auth', 'throttle:180,1'])->group(function () {
         'both:billing' => ['billing', 'ledger'],
         'platform:tenants' => ['tenants'],
         'platform:devices' => ['devices', 'sims', 'assignments'],
-        'both:reports' => ['messages', 'campaigns', 'receipts'],
+        'both:reports' => ['messages', 'campaigns', 'receipts', 'attempts'],
     ] as $key => $pages) {
         foreach ($pages as $page) {
             Route::get("console/$page", [Admin::class, 'index'])->defaults('page', $page)->middleware(Access::class.':'.str_replace(':', ',', $key));
@@ -136,3 +135,11 @@ Route::middleware(['auth', Access::class.':tenant,tokens'])->prefix('console')->
         return ['ok' => true];
     });
 });
+use App\Http\Controllers\Reports;
+
+Route::middleware(['auth', 'throttle:60,1'])->group(function () {
+    Route::get('console/usage', [Reports::class, 'usage'])->middleware(Access::class.':both,reports');
+    Route::get('console/invoices', [Reports::class, 'invoices'])->middleware(Access::class.':both,billing');
+    Route::get('console/notifications', [Reports::class, 'notifications'])->middleware(Access::class.':both,reports');
+});
+Route::get('ready', [Reports::class, 'health'])->middleware('throttle:120,1');

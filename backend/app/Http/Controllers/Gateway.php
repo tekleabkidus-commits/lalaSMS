@@ -64,7 +64,12 @@ class Gateway
                 DB::table('sims')->updateOrInsert($identity, $sim + ['last_seen' => now(), 'available' => true]);
             }
 
-            return ['paused' => $device->paused, 'live_sms' => false, 'name' => $device->name];
+            // Only simulation metadata for this enrolled device. No recipient data or send jobs.
+            $attempts = DB::table('attempts')->join('sims', 'sims.id', '=', 'attempts.sim_id')
+                ->where('sims.device_id', $device->id)->orderByDesc('attempts.updated_at')->limit(100)
+                ->get(['attempts.id', 'attempts.state', 'sims.subscription']);
+
+            return ['paused' => $device->paused, 'live_sms' => false, 'name' => $device->name, 'simulation_history' => $attempts];
         });
     }
 

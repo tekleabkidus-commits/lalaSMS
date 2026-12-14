@@ -12,4 +12,13 @@ it("limits navigation by capability", () =>
       roles: {},
       abilities: ["overview", "reports"],
     }),
-  ).toEqual(["overview", "campaigns", "messages", "receipts", "security"]));
+  ).toEqual([
+    "overview",
+    "campaigns",
+    "messages",
+    "receipts",
+    "attempts",
+    "usage",
+    "notifications",
+    "security",
+  ]));

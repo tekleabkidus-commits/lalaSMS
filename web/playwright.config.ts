@@ -15,6 +15,7 @@ export default defineConfig({
         APP_ENV: "testing",
         DB_URL: "",
         DB_DATABASE: "lala_browser",
+        APP_CONFIG_CACHE: "bootstrap/cache/browser-only.php",
         CACHE_STORE: "array",
         SESSION_DRIVER: "database",
         QUEUE_CONNECTION: "sync",

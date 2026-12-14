@@ -44,6 +44,10 @@ export const pages: Record<string, Page> = {
   ],
   messages: ["Messages", MessagesSquare, "reports"],
   receipts: ["Delivery events", Activity, "reports"],
+  attempts: ["Attempts", ListChecks, "reports"],
+  usage: ["Usage reports", ChartColumn, "reports"],
+  notifications: ["Notifications", Activity, "reports"],
+  invoices: ["Invoices", FileText, "billing"],
   contacts: [
     "Contacts",
     Contact,

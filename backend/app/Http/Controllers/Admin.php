@@ -29,6 +29,7 @@ class Admin
             'sims' => DB::table('sims'),
             'staff' => DB::table('users')->where('tenant_id', $t)->select('id', 'name', 'email', 'role', 'active'),
             'roles' => DB::table('roles')->where('tenant_id', $t),
+            'attempts' => $scope('attempts')->select('id', 'message_id', 'state', 'segments', 'updated_at'),
             'messages' => $scope('messages')->select('id', 'campaign_id', 'segments', 'encoding', 'status', 'updated_at'),
             'campaigns' => $scope('campaigns')->select('id', 'name', 'scheduled_at', 'status', 'tenant_id'),
             default => $scope($page)

@@ -14,3 +14,5 @@ After 8d78d76 on PR #2, simulated handoff, immutable charges, reconciliation, co
 After 52840e5 on PR #2, React role-based portals, forms, dashboard and exports built. Vitest 2/2 and Chromium tenant creation through opt-out flow passed. Next MFA, signed webhook delivery, security and operations.
 
 After 17a65c6 on PR #2, optional TOTP, revocation and HTTPS webhook outbox with HMAC signatures implemented. Patched local PHP to 8.4.28. PHPUnit 15/15, Vitest 2/2, Chromium 1/1, schedule:run and composer validate passed. Local Composer audit endpoint denied (403), Roave conflict check passed. Next validate CI, load, restore and release procedures.
+
+After b01eaec (GitHub backend, browser and Android jobs passed) added tenant usage filters, simulation invoices, health and notifications, device-specific journal synchronization and backup tools. 18 PHPUnit tests / 155 assertions passed on PostgreSQL including a 1,000-draft simulation. Vitest 2/2 and Android builds passed. Browser database encrypted and restored locally. Next finish deployment rehearsal and operator documentation. Pilot access, release signing and hosting remain unavailable.

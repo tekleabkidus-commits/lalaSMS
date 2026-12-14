@@ -76,6 +76,14 @@ class Sync(private val context: Context) {
         val bytes = Base64.decode(prefs.getString("key",null)!!,Base64.NO_WRAP)
         val key = cipher(Cipher.DECRYPT_MODE,bytes.copyOf(12)).doFinal(bytes,12,bytes.size-12)
         val result = post(prefs.getString("host",null)!!,"heartbeat",health(),String(key))
+        check(!result.getBoolean("live_sms"))
+        val history = result.getJSONArray("simulation_history")
+        Journal(context).use { journal ->
+            repeat(history.length()) {
+                val row = history.getJSONObject(it)
+                journal.reconcile(row.getString("id"),row.getString("state"))
+            }
+        }
         prefs.edit().putBoolean("remote",result.getBoolean("paused")).putString("last",Date().toString()).apply()
     }
 }

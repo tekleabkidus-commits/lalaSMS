@@ -133,4 +133,39 @@ class MessagingTest extends TestCase
         $this->expectException(QueryException::class);
         DB::table('consents')->insert(['tenant_id' => $t, 'contact_id' => $this->contact, 'source' => 'bad', 'granted' => true]);
     }
+
+    public function test_reports_are_scoped_and_only_enrolled_device_sees_history()
+    {
+        $this->consent();
+        $id = $this->approve();
+        $attempt = app(Simulation::class)->dispatch($id)['attempt_id'];
+        $this->getJson('/console/usage?unit=week')->assertOk()->assertJsonPath('data.0.total', 1);
+        $this->getJson('/console/notifications')->assertOk();
+        $this->getJson('/console/invoices')->assertOk()->assertJsonPath('data.0.minor_units', '7');
+        $this->getJson('/console/attempts')->assertOk()->assertJsonPath('data.0.id', $attempt);
+        $key = Str::random(64);
+        DB::table('devices')->update(['credential' => hash('sha256', $key)]);
+        $other = Str::random(64);
+        DB::table('devices')->insert(['name' => 'spare', 'credential' => hash('sha256', $other)]);
+        $data = ['version' => '0.1', 'local_pause' => true, 'battery' => 40, 'charging' => false, 'sims' => []];
+        $this->withToken($other)->postJson('/api/gateway/heartbeat', $data)->assertJsonCount(0, 'simulation_history');
+        $this->withToken($key)->postJson('/api/gateway/heartbeat', $data)->assertJsonPath('simulation_history.0.id', $attempt)->assertJsonMissingPath('simulation_history.0.body');
+    }
+
+    public function test_wallet_failure_rolls_back_and_disconnect_is_not_retried()
+    {
+        $this->consent();
+        $id = $this->approve();
+        DB::table('tenants')->update(['balance' => 0]);
+        $this->actingAs(User::factory()->create(['role' => 'operator']))->postJson('/console/simulate/'.$id)->assertStatus(402);
+        $this->assertDatabaseCount('attempts', 0);
+        $this->assertDatabaseCount('ledger', 0);
+        DB::table('tenants')->update(['balance' => 100]);
+        $this->postJson('/console/simulate/'.$id)->assertOk();
+        DB::table('attempts')->update(['updated_at' => now()->subMinutes(7)]);
+        $this->artisan('schedule:run')->assertSuccessful();
+        $this->assertDatabaseHas('messages', ['id' => $id, 'status' => 'unconfirmed']);
+        $this->postJson('/console/simulate/'.$id)->assertConflict();
+        $this->assertDatabaseCount('ledger',1);
+    }
 }

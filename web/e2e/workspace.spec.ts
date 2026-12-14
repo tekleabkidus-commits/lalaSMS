@@ -13,6 +13,7 @@ test("owner creates a tenant and tenant manages consent", async ({ page }) => {
         APP_ENV: "testing",
         DB_URL: "",
         DB_DATABASE: "lala_browser",
+        APP_CONFIG_CACHE: "bootstrap/cache/browser-only.php",
         QUEUE_CONNECTION: "sync",
         CACHE_STORE: "array",
       },

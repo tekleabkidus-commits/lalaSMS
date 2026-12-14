@@ -28,6 +28,19 @@ class Journal(context: Context, name: String = "gateway.db") : SQLiteOpenHelper(
     fun recover() {
         writableDatabase.execSQL("UPDATE jobs SET state=? WHERE state='dispatching'", arrayOf(recovery("dispatching")))
     }
+    fun reconcile(id: String, state: String) {
+        val mapped = when (state) {
+            "temporarily_failed", "permanently_failed" -> "failed"
+            "dispatching", "unconfirmed", "sent", "delivered" -> state
+            else -> return
+        }
+        // Older sync responses cannot undo a terminal state or reopen an uncertain attempt.
+        accept(id)
+        writableDatabase.execSQL("""UPDATE jobs SET state=? WHERE id=? AND
+            (state IN ('accepted','dispatching') OR
+             (state='unconfirmed' AND ? IN ('failed','sent','delivered')) OR
+             (state='sent' AND ?='delivered'))""", arrayOf(mapped,id,mapped,mapped))
+    }
     fun counts() = readableDatabase.rawQuery("SELECT state, count(*) FROM jobs GROUP BY state",null).use {
         buildMap { while(it.moveToNext()) put(it.getString(0),it.getInt(1)) }
     }

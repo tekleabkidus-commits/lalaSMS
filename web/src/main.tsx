@@ -140,6 +140,7 @@ function Empty({ text }: { text: string }) {
   );
 }
 function Workspace({ user, reload }: { user: User; reload: () => void }) {
+  const [period, range] = useState("");
   const [page, setPage] = useState("overview"),
     [num, number] = useState(1),
     [search, find] = useState(""),
@@ -166,7 +167,13 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
     let valid = true;
     async function load() {
       try {
-        const d = await request("/console/" + page + "?page=" + num);
+        const d = await request(
+          "/console/" +
+            page +
+            "?page=" +
+            num +
+            (page === "usage" ? period : ""),
+        );
         if (valid) {
           setData(d);
           show("");
@@ -184,7 +191,7 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       valid = false;
       clearInterval(t);
     };
-  }, [page, num, tick]);
+  }, [page, num, tick, period]);
   const open = (title: string, path: string, fields?: string, fixed?: Row) =>
     edit({ title, path, fields, fixed, key: crypto.randomUUID() });
   const rows: Row[] = data?.data || [];
@@ -264,11 +271,11 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
     )
       add("Cancel", path + "/cancel");
     if (
-      page === "receipts" &&
+      page === "attempts" &&
       can("simulate") &&
       ["dispatching", "sent", "unconfirmed"].includes(r.state)
     )
-      add("Simulate result", "callback/" + r.attempt_id, "state");
+      add("Simulate result", "callback/" + r.id, "state");
     if (page === "hooks" && r.active) add("Revoke");
     if (page === "security") {
       if (!r.mfa) add("Get authenticator key", page, "password");
@@ -382,6 +389,41 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
             <Overview data={data} go={go} user={user} />
           ) : (
             <article className="table">
+              {page === "usage" && (
+                <form
+                  className="toolbar"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const params = new URLSearchParams();
+                    new FormData(e.currentTarget).forEach((v, k) => {
+                      if (v) params.set(k, String(v));
+                    });
+                    range("&" + params.toString());
+                    number(1);
+                  }}
+                >
+                  <label>
+                    From
+                    <input name="from" type="date" />
+                  </label>
+                  <label>
+                    To
+                    <input name="to" type="date" />
+                  </label>
+                  <label>
+                    Campaign
+                    <input type="number" name="campaign" />
+                  </label>
+                  <select aria-label="Period" name="unit">
+                    {["day", "hour", "week", "month"].map((u) => (
+                      <option key={u} value={u}>
+                        {label(u)}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="primary">Apply</button>
+                </form>
+              )}
               <div className="toolbar">
                 <label>
                   <Search size={17} />
@@ -427,7 +469,7 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
                     </thead>
                     <tbody>
                       {visible.map((r) => (
-                        <tr key={r.id}>
+                        <tr key={JSON.stringify(r)}>
                           {Object.entries(r).map(([k, v]) => (
                             <td key={k}>
                               <span

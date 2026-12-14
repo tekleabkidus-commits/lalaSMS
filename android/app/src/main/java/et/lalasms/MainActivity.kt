@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
             code = ""
             busy = false
             health = sync.health()
+            counts = withContext(Dispatchers.IO) { Journal(applicationContext).use { it.counts() } }
             recent = withContext(Dispatchers.IO) {
                 Journal(applicationContext).use { it.record(status); it.recent() }
             }
@@ -94,7 +95,7 @@ class MainActivity : ComponentActivity() {
                 val sim = sims.getJSONObject(it)
                 Text("Slot ${sim.getInt("slot")+1} · ${sim.getString("operator")} · #${sim.getInt("subscription")}")
             }
-            Text("Local journal",style=MaterialTheme.typography.titleLarge)
+            Text("Simulation journal",style=MaterialTheme.typography.titleLarge)
             for(state in listOf("accepted","dispatching","sent","delivered","failed","unconfirmed")) Text("$state   ${counts[state] ?: 0}")
             recent.forEach { Text(it) }
         }
