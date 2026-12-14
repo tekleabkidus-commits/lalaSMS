@@ -1,0 +1,22 @@
+name: Backend foundation
+on:
+  push:
+    paths: ['backend/**', '.github/workflows/backend-foundation.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend-foundation.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: vendor/bin/phpunit --bootstrap vendor/autoload.php tests
