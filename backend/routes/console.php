@@ -2,6 +2,7 @@
 
 use App\Domain\Messaging\MessageState;
 use App\Domain\Messaging\Simulation;
+use App\Jobs\Deliver;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -22,3 +23,8 @@ Schedule::call(function () {
         $service->callback($id, MessageState::Unknown, true);
     }
 })->name('reconcile')->everyMinute()->withoutOverlapping();
+Schedule::call(function () {
+    foreach (DB::table('deliveries')->whereNull('sent_at')->where('tries', '<', 6)->whereRaw('next_try <= CURRENT_TIMESTAMP')->orderBy('next_try')->limit(500)->pluck('id') as $id) {
+        Deliver::dispatch($id);
+    }
+})->name('delivery-outbox')->everyMinute()->withoutOverlapping();

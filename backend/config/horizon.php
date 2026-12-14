@@ -221,6 +221,7 @@ return [
             ],
         ],
 
+        'staging' => ['supervisor-1' => ['maxProcesses' => 2]],
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,

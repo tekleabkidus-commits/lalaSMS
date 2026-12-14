@@ -21,7 +21,7 @@ export default defineConfig({
       },
     },
     {
-      command: "npm run dev -- --host 127.0.0.1 --strictPort",
+      command: "npm run dev -- --host 127.0.0.1 --strictPort --bypass-lock",
       url: "http://127.0.0.1:5173",
     },
   ],

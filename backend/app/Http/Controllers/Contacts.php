@@ -120,7 +120,7 @@ class Contacts
     {
         $d = $r->validate(['name' => 'required|string|max:100', 'body' => 'required|string|max:1600']);
         $id = DB::table('templates')->insertGetId($d + ['tenant_id' => $r->user()->tenant_id]);
-        Access::audit('template.created',$id);
+        Access::audit('template.created', $id);
 
         return compact('id');
     }

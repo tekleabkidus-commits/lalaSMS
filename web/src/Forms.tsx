@@ -114,6 +114,16 @@ export function Login({ reload }: { reload: () => void }) {
               />
             </label>
           )}
+          {mode === "login" && (
+            <label>
+              Authenticator code (if enabled)
+              <input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                name="otp"
+              />
+            </label>
+          )}
           {error && <p role="alert">{error}</p>}
           <button disabled={busy} className="primary">
             {mode === "login"

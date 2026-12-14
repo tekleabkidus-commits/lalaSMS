@@ -75,6 +75,9 @@ export const pages: Record<string, Page> = {
     "Issue token",
     "name abilities days",
   ],
+  hooks: ["Webhooks", Webhook, "tokens", "Add endpoint", "url"],
+  deliveries: ["Webhook history", FileText, "tokens"],
+  security: ["Security", ShieldCheck, "overview"],
   audit: ["Audit log", ScrollText, "audit"],
 };
 export function navigation(user: User) {

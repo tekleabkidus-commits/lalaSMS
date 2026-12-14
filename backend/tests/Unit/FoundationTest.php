@@ -1,8 +1,12 @@
 <?php
 
 declare(strict_types=1);
+
+namespace Tests\Unit;
+
 use App\Domain\Messaging\MessageState;
 use App\Domain\Tenancy\TenantScope;
+use DomainException;
 use PHPUnit\Framework\TestCase;
 
 final class FoundationTest extends TestCase

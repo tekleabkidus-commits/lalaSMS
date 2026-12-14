@@ -11,14 +11,13 @@ use Illuminate\Support\Str;
 
 Route::get('/', fn () => is_file(public_path('index.html')) ? response()->file(public_path('index.html')) : response()->json(['service' => 'LalaSMS', 'live_sms' => false]));
 Route::get('csrf', fn () => ['token' => csrf_token()]);
-Route::post('login', function (Request $r) {
-    $data = $r->validate(['email' => 'required|email', 'password' => 'required|string']);
-    abort_unless(Auth::attempt($data + ['active' => true]), 401);
-    $r->session()->regenerate();
-    Access::audit('login');
+use App\Http\Controllers\Security;
 
-    return ['token' => csrf_token()];
-})->middleware('throttle:6,1');
+Route::post('login', [Security::class, 'login'])->middleware('throttle:6,1');
+Route::middleware(['auth', Access::class.':both,overview', 'throttle:10,1'])->group(function () {
+    Route::get('console/security', fn (Request $r) => ['data' => [['id' => $r->user()->id, 'email' => $r->user()->email, 'mfa' => (bool) $r->user()->mfa_secret]], 'total' => 1, 'last_page' => 1]);
+    Route::post('console/security', [Security::class, 'manage']);
+});
 Route::post('logout', function (Request $r) {
     Auth::logout();
     $r->session()->invalidate();
@@ -90,6 +89,7 @@ Route::middleware(['auth', Access::class.':tenant,campaigns'])->prefix('console'
 });
 use App\Domain\Messaging\MessageState;
 use App\Domain\Messaging\Simulation;
+use App\Jobs\Deliver;
 
 Route::middleware(['auth', Access::class.':platform,simulate', 'throttle:60,1'])->prefix('console')->group(function () {
     Route::post('simulate/{id}', fn (Simulation $s, int $id) => $s->dispatch($id));
@@ -112,6 +112,26 @@ Route::middleware(['auth', Access::class.':tenant,tokens'])->prefix('console')->
     Route::post('tokens/{id}', function (Request $r, int $id) {
         abort_unless($r->user()->tokens()->where('id', $id)->delete(), 404);
         Access::audit('token.revoked', $id);
+
+        return ['ok' => true];
+    });
+});
+Route::middleware(['auth', Access::class.':tenant,tokens'])->prefix('console')->group(function () {
+    Route::get('hooks', fn (Request $r) => DB::table('hooks')->select('id', 'url', 'active')->where('tenant_id', $r->user()->tenant_id)->paginate(50));
+    Route::get('deliveries', fn (Request $r) => DB::table('deliveries')->where('tenant_id', $r->user()->tenant_id)->orderByDesc('id')->paginate(50));
+    Route::post('hooks', function (Request $r) {
+        $t = $r->user()->tenant_id;
+        $url = $r->validate(['url' => 'required|url:https|max:500'])['url'];
+        abort_unless(Deliver::permitted($t, $url), 422, 'Endpoint requires operator approval');
+        $secret = Str::random(64);
+        $id = DB::table('hooks')->insertGetId(['tenant_id' => $t, 'url' => $url, 'secret' => encrypt($secret)]);
+        Access::audit('hook.created', $id);
+
+        return ['credential' => $secret];
+    });
+    Route::post('hooks/{id}', function (Request $r, int $id) {
+        abort_unless(DB::table('hooks')->where('tenant_id', $r->user()->tenant_id)->where('id', $id)->update(['active' => false]), 404);
+        Access::audit('hook.revoked', $id);
 
         return ['ok' => true];
     });

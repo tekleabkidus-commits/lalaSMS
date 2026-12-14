@@ -107,7 +107,7 @@ class Gateway
             } else {
                 $existing->where('tenant_id', $d['tenant_id'])->update(['active' => false]);
             }
-            Access::audit($d['active'] ? 'sim.assigned' : 'sim.removed',$sim->id,$d['tenant_id']);
+            Access::audit($d['active'] ? 'sim.assigned' : 'sim.removed', $sim->id, $d['tenant_id']);
 
             return ['ok' => true];
         });

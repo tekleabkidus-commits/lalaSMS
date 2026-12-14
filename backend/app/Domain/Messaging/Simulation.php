@@ -4,6 +4,7 @@ namespace App\Domain\Messaging;
 
 use App\Access;
 use App\Domain\Messaging\MessageState as State;
+use App\Jobs\Deliver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -65,6 +66,7 @@ final class Simulation
         abort_unless(State::from($message->status)->allows($next), 409, 'Invalid transition');
         $message->status = $next->value;
         DB::table('messages')->where('id', $message->id)->update(['status' => $next->value, 'updated_at' => now()]);
+        Deliver::record($message);
         Access::audit('simulation.'.$next->value, $message->id, $message->tenant_id);
     }
 
@@ -90,7 +92,7 @@ final class Simulation
             }
             $this->move($m, $next);
             $this->receipt($m->tenant_id, $id, $next->value);
-            DB::table('attempts')->where('id',$id)->update(['state' => $next->value, 'updated_at' => now()]);
+            DB::table('attempts')->where('id', $id)->update(['state' => $next->value, 'updated_at' => now()]);
             $this->finish($campaign);
 
             return ['status' => $m->status];

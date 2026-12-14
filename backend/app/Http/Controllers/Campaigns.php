@@ -112,8 +112,8 @@ class Campaigns
         $t = $r->user()->tenant_id;
         $q = DB::table('messages')->where('tenant_id', $t)->where('id', $id);
         abort_unless($q->exists(), 404);
-        abort_unless($q->whereIn('status',['draft', 'queued'])->update(['status' => 'cancelled', 'updated_at' => now()]),409);
-        Access::audit('message.cancelled',$id);
+        abort_unless($q->whereIn('status', ['draft', 'queued'])->update(['status' => 'cancelled', 'updated_at' => now()]), 409);
+        Access::audit('message.cancelled', $id);
 
         return ['status' => 'cancelled'];
     }

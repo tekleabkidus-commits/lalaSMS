@@ -269,6 +269,11 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       ["dispatching", "sent", "unconfirmed"].includes(r.state)
     )
       add("Simulate result", "callback/" + r.attempt_id, "state");
+    if (page === "hooks" && r.active) add("Revoke");
+    if (page === "security") {
+      if (!r.mfa) add("Get authenticator key", page, "password");
+      add(r.mfa ? "Disable MFA" : "Enable MFA", page, "password otp");
+    }
     if (page === "tokens") add("Revoke");
     return buttons;
   }

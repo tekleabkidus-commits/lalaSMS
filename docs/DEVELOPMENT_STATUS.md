@@ -12,3 +12,5 @@ After 2576de9 on PR #2, device enrollment, rotating hashed credentials, heartbea
 After 8d78d76 on PR #2, simulated handoff, immutable charges, reconciliation, consent checks, cancellation and scoped Sanctum HTTP APIs passed 13 tests / 110 assertions overall. Android staging, unsigned release and instrumentation APK builds passed. Next implement backoffice workflows, delivery webhooks and browser testing.
 
 After 52840e5 on PR #2, React role-based portals, forms, dashboard and exports built. Vitest 2/2 and Chromium tenant creation through opt-out flow passed. Next MFA, signed webhook delivery, security and operations.
+
+After 17a65c6 on PR #2, optional TOTP, revocation and HTTPS webhook outbox with HMAC signatures implemented. Patched local PHP to 8.4.28. PHPUnit 15/15, Vitest 2/2, Chromium 1/1, schedule:run and composer validate passed. Local Composer audit endpoint denied (403), Roave conflict check passed. Next validate CI, load, restore and release procedures.
