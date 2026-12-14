@@ -1,0 +1,105 @@
+import {
+  Activity,
+  Smartphone,
+  Building2,
+  LayoutDashboard,
+  Wallet,
+  Users,
+  Contact,
+  ScrollText,
+  KeyRound,
+  Megaphone,
+  BookOpen,
+  MessagesSquare,
+  ChartColumn,
+  Settings2,
+  ShieldCheck,
+  CardSim,
+  FileText,
+  Unplug,
+  ListChecks,
+  Ban,
+  FileClock,
+  Webhook,
+  Radio,
+  type LucideIcon,
+} from "lucide-react";
+import type { User } from "./api";
+type Page = [string, LucideIcon, string, string?, string?];
+export const pages: Record<string, Page> = {
+  overview: ["Overview", LayoutDashboard, "overview"],
+  tenants: [
+    "Tenants",
+    Building2,
+    "tenants",
+    "Add tenant",
+    "name email password",
+  ],
+  campaigns: [
+    "Campaigns",
+    Megaphone,
+    "reports",
+    "New campaign",
+    "name assignment_id phones? group_name? body scheduled_at?",
+  ],
+  messages: ["Messages", MessagesSquare, "reports"],
+  receipts: ["Delivery events", Activity, "reports"],
+  contacts: [
+    "Contacts",
+    Contact,
+    "contacts",
+    "Add contact",
+    "phone name group_name?",
+  ],
+  templates: ["Templates", BookOpen, "contacts", "New template", "name body"],
+  consents: ["Consent log", ShieldCheck, "contacts"],
+  suppressions: ["Opt-outs", Ban, "contacts"],
+  senders: ["Sender numbers", Radio, "campaigns"],
+  devices: ["Devices", Smartphone, "devices", "Enroll device", "name"],
+  sims: ["SIM cards", CardSim, "devices"],
+  assignments: [
+    "SIM assignments",
+    Unplug,
+    "devices",
+    "Assign SIM",
+    "sim_id tenant_id",
+  ],
+  billing: ["Wallets", Wallet, "billing"],
+  ledger: ["Transactions", FileClock, "billing"],
+  staff: ["Staff", Users, "staff", "Add staff", "name email password role"],
+  roles: ["Roles", Settings2, "staff", "Create role", "name abilities"],
+  tokens: [
+    "API credentials",
+    KeyRound,
+    "tokens",
+    "Issue token",
+    "name abilities days",
+  ],
+  audit: ["Audit log", ScrollText, "audit"],
+};
+export function navigation(user: User) {
+  return Object.keys(pages).filter((k) => user.abilities.includes(pages[k][2]));
+}
+export type Dialog = {
+  title: string;
+  path: string;
+  fields?: string;
+  fixed?: Record<string, unknown>;
+  key: string;
+};
+export const help: Record<string, string> = {
+  email: "Account email",
+  password: "At least 14 characters",
+  assignment_id: "ID from Sender numbers",
+  phones: "Registered numbers, separated by commas",
+  group_name: "Contact group",
+  body: "Use {{name}} to insert the recipient’s name",
+  file: "CSV or XLSX columns in order — phone, name, group",
+  price: "Minor units per segment",
+  days: "1–90",
+  scheduled_at: "Local time. Leave empty to activate on approval.",
+  source: "Document the consent or opt-out source",
+  evidence: "Operator approval reference for this simulation",
+  shared: "Permit more than one tenant",
+  per_minute: "Approved segments per minute. Zero disables use.",
+};
