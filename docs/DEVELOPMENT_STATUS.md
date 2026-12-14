@@ -32,3 +32,7 @@ After `1774cb6` on PR #2, unacknowledged simulated events are retained and scope
 ## Rate-limit fix
 
 Application code checkpoint `1c9824a2dc78858974bcd64bc936708c09377ee7`, followed by the rate-limit regression fix in this commit on `feat/lalasms-core`, PR #2. The suite passed 21 tests / 202 assertions and the browser navigation sweep passed. See TEST_RESULTS.md for concurrency and outage checks. Use `git rev-parse HEAD` for the exact fix revision. Next obtain authorized physical hardware, staging access and pilot prerequisites. No live SMS or production readiness claim.
+
+## Hosted instrumentation
+
+At a2dc5fd the two backend jobs, browser workflow and Android build passed on GitHub. The earlier API 35 emulator timed out before test execution. The updated workflow uses an isolated API 34 AVD, starts ADB first, reports startup diagnostics and checks the two named JUnit results. See the journal job on the current PR tip for its outcome.
