@@ -6,7 +6,7 @@ Use a new test environment. The Android app installs on the phone. Laravel Cloud
 
 1. Choose the repository `tekleabkidus-commits/lalaSMS` and branch `main`.
 2. In **Application directory**, choose **/backend** (Laravel PHP), then **Continue**. The compiled dashboard and its logo are already in the Laravel public directory. One application serves both the dashboard and API. The web document root is `public` within the selected directory.
-3. Select PHP 8.4 with PostgreSQL PDO, PhpRedis, ZIP, XML, mbstring, curl, pcntl and posix. Use a fresh PostgreSQL 17 database and a Redis-compatible cache in the same region. Connect both to the environment. Check pricing before provisioning. Keep the services private and use TLS.
+3. Select PHP 8.4 or 8.6 with PostgreSQL PDO, PhpRedis, ZIP, XML, mbstring, curl, pcntl and posix. Use a fresh PostgreSQL 17 database and a Redis-compatible cache in the same region. Connect both to the environment. Check pricing before provisioning. Keep the services private and use TLS.
 4. Keep automatic deployments off until the first installation is verified. Preserve the generated `APP_KEY`, the HTTPS application URL and all managed database and Redis connection values.
 
 ## 2. Configure the environment
@@ -30,7 +30,7 @@ LALA_BOOTSTRAP_EMAIL=
 LALA_BOOTSTRAP_PASSWORD=
 ```
 
-The last two lines are temporary. Fill them before the initial deployment. Enter secrets only in the private environment settings. Keep them out of Git, build commands, command history and screenshots.
+Use one entry per key. Keep database sessions for the console and Redis for cache and queues. Keep the Cloud-managed database and Redis connection details. The last two lines are temporary. Fill them before the initial deployment. Enter secrets only in the private environment settings. Keep them out of Git, build commands, command history and screenshots.
 
 ## 3. Build and deploy
 
@@ -58,6 +58,16 @@ Click **Deploy**. The first command applies pending migrations. The second creat
 3. Save the login securely. Remove both `LALA_BOOTSTRAP_` settings and the bootstrap command, keep the migration command and deploy again. The existing owner remains. Enable MFA in **Security** and set up transactional email before relying on password recovery.
 4. For scheduled processing, enable the scheduler once per minute. Configure a single supervised background process running `php artisan horizon` for Redis jobs. Check the cost of running background compute. Avoid an additional worker processing the same queue. Verify with `php artisan horizon:status` and `php artisan schedule:list`.
 5. To connect the phone, choose **Devices → Enroll device** in the dashboard. On Android, open **Gateway → Device pairing**. Enter the HTTPS domain without a path and the one-time code. Keep business sending disabled during testing. See [the phone guide](PILOT.md) for precautions.
+
+## Recovery after a failed first deployment
+
+Laravel Cloud can finish migrations and create an owner before a startup check fails. A regular deployment leaves that password unchanged. If it has been exposed, set a fresh temporary password in the private environment settings and keep the original bootstrap email. For one deployment only, replace the owner command with the following.
+
+    php artisan lala:bootstrap-owner --rotate-password --no-interaction
+
+This creates the owner if none exists. For an existing installation it only rotates the password when there is a single platform owner who is active and whose email matches. A change invalidates that owner's database sessions, API tokens and password reset links. MFA stays enabled. Save the new credentials privately, verify sign-in, then remove the bootstrap settings and the entire owner command. Keep the migration command.
+
+For the PHP 8.6 session handler error on older builds, deploy the current main branch with its committed Composer lock file. Laravel 13.46 includes the session ID methods required by PHP 8.6. Confirm the deployment uses the new commit and the Composer install step. Keep the /up probe enabled.
 
 ## Common issues
 

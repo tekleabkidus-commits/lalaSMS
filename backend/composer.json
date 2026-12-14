@@ -11,7 +11,7 @@
     "require": {
         "php": "^8.3",
         "giggsey/libphonenumber-for-php-lite": "^9.0",
-        "laravel/framework": "^12.0",
+        "laravel/framework": "^13.46",
         "laravel/horizon": "^5.0",
         "laravel/sanctum": "^4.0",
         "openspout/openspout": "^4.25",

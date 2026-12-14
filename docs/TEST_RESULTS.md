@@ -47,3 +47,9 @@ The journal update after `1774cb6` adds the twentieth PHPUnit test, a second SQL
 - Applied all ten migrations, created one owner without an interactive prompt, removed both temporary settings and reapplied deployment commands. No duplicate owner was created. The scheduler ran, Horizon started and readiness reported healthy PostgreSQL and Redis with live sending disabled.
 - Chromium verified the compiled dashboard, owner login, CSRF, the Devices page and sign-out from one origin. The PHP suite passed 29 tests and 328 assertions. Both web unit tests and all four browser workflows passed.
 - These checks run outside the hosted Laravel Cloud account. Cloud resource connections, billing, external HTTPS and phone pairing require verification in the selected environment.
+
+## Laravel Cloud startup on PHP 8.6
+
+- A clean production dependency install of fbaffbf under PHP 8.6.0 reproduced HTTP 500 on GET /up with the missing create_sid warning in Laravel 12.77.0. With Laravel 13.46.0, the same check returned HTTP 200 on 15 consecutive requests at one-second intervals.
+- The replacement release kept encrypted database sessions, Redis-backed maintenance and cache, and the original /up probe. Readiness, sign-in after rotating a test owner's password, Devices and sign-out passed in Chromium with PostgreSQL 17 and Redis. The PHP suites on 8.4.28 and 8.6.0 each passed 32 tests and 351 assertions. All four browser workflows passed.
+- Composer validation and the Roave advisory conflict check passed. The workspace proxy returned HTTP 403 for the separate Packagist audit endpoint. The hosted deployment must be checked in Laravel Cloud.

@@ -6,7 +6,9 @@ use App\Jobs\Deliver;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 
 Artisan::command('lala:owner {email}', function () {
     $email = strtolower($this->argument('email'));
@@ -16,11 +18,12 @@ Artisan::command('lala:owner {email}', function () {
     $this->info('Platform owner created.');
 });
 // Cloud deploy commands cannot answer the interactive lala:owner prompt.
-// Never reset an existing account or grant more privileges on a redeploy.
-Artisan::command('lala:bootstrap-owner', function () {
+// A normal redeploy must never change an existing owner's credentials.
+Artisan::command('lala:bootstrap-owner {--rotate-password : Replace only the matching initial owner password and revoke prior access}', function () {
     return DB::transaction(function () {
         DB::statement('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
-        if (User::whereNull('tenant_id')->where('role', 'owner')->exists()) {
+        $owners = User::whereNull('tenant_id')->where('role', 'owner')->limit(2)->get();
+        if ($owners->isNotEmpty() && ! $this->option('rotate-password')) {
             $this->info('Platform owner already exists. No accounts changed.');
 
             return 0;
@@ -28,8 +31,15 @@ Artisan::command('lala:bootstrap-owner', function () {
 
         $email = strtolower(trim((string) config('lala.bootstrap_email')));
         $password = config('lala.bootstrap_password');
+        $owner = $owners->first();
+        if ($owner && ($owners->count() !== 1 || ! $owner->active || $owner->email !== $email)) {
+            $this->error('Rotation requires the exact email of the single active platform owner. No accounts changed.');
+
+            return 1;
+        }
+
         if (validator(compact('email', 'password'), [
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => $owner ? ['required', 'email'] : ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:14', 'max:72'],
         ])->fails() || strlen($password) > 72) {
             $this->error('Set LALA_BOOTSTRAP_EMAIL to an unused email and LALA_BOOTSTRAP_PASSWORD to a secret of at least 14 characters and at most 72 bytes.');
@@ -37,8 +47,18 @@ Artisan::command('lala:bootstrap-owner', function () {
             return 1;
         }
 
-        User::forceCreate(['name' => 'Platform Owner', 'role' => 'owner', 'email' => $email, 'password' => $password]);
-        $this->info('Platform owner created. Remove both LALA_BOOTSTRAP variables and redeploy.');
+        if (! $owner) {
+            User::forceCreate(['name' => 'Platform Owner', 'role' => 'owner', 'email' => $email, 'password' => $password]);
+            $this->info('Platform owner created. Remove both LALA_BOOTSTRAP variables and redeploy.');
+        } elseif (Hash::check($password, $owner->password)) {
+            $this->info('The supplied password is already in use. No accounts changed.');
+        } else {
+            $owner->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            $owner->tokens()->delete();
+            DB::table('sessions')->where('user_id', $owner->id)->delete();
+            DB::table('password_reset_tokens')->where('email', $owner->email)->delete();
+            $this->info('Platform owner password rotated. Remove both LALA_BOOTSTRAP variables and the rotation command.');
+        }
 
         return 0;
     });
