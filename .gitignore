@@ -9,6 +9,7 @@
 /android/*/build/
 /android/local.properties
 *.apk
+!/Applications of Android/LalaSMS-0.3.0.apk
 *.aab
 .env
 .env.*
@@ -16,3 +17,5 @@
 .DS_Store
 .idea/
 .vscode/
+/android/.kotlin/
+/web/test-results/

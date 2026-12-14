@@ -1,5 +1,3 @@
-# Android
+# Android monitor
 
-Planned native Kotlin SMS gateway with SIM subscription discovery, persistent job journal, explicit sent/delivery callbacks and authenticated synchronization. APK not yet generated.
-
-Validate Android SMS permissions, background execution constraints and device support before deployment.
+Follow [Android setup and release verification](../docs/ANDROID_SETUP.md). Debug, staging and unsigned release builds are simulation-only.

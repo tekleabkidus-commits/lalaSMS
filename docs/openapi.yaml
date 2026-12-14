@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: LalaSMS simulation API
+  version: 0.1.0
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
+  responses:
+    status:
+      description: Scoped status and paginated message details
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              id: {type: integer}
+              status: {type: string}
+              messages: {type: object}
+paths:
+  /messages:
+    post:
+      summary: Create a campaign draft for authorized review
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, assignment_id, body]
+              anyOf:
+                - required: [phones]
+                - required: [group_name]
+              properties:
+                name: {type: string, maxLength: 100}
+                assignment_id: {type: integer}
+                body: {type: string, maxLength: 1600}
+                phones: {type: array, items: {type: string}, maxItems: 5000}
+                group_name: {type: string}
+                scheduled_at: {type: string, format: date-time}
+      responses:
+        '200':
+          description: Draft campaign ID, also returned on identical retry
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: integer}}}
+        '409': {description: Key conflict}
+        '422': {description: Invalid contact or sender}
+  /messages/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      summary: Read message status
+      responses:
+        '200': {$ref: '#/components/responses/status'}
+    delete:
+      summary: Cancel a draft or queued message
+      responses:
+        '200': {description: Cancelled}
+        '409': {description: No longer cancellable}
+  /campaigns/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      summary: Read campaign and message statuses
+      responses:
+        '200': {$ref: '#/components/responses/status'}
+  /balance:
+    get:
+      summary: Read balance and pricing
+      responses:
+        '200': {description: Integer minor units and free segments}
+  /senders:
+    get:
+      summary: List approved assignments
+      responses:
+        '200': {description: Paginated assignments with physical sender numbers}
