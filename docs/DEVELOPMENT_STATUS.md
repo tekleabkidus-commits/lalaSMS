@@ -28,3 +28,7 @@ Local deployment rehearsal passed from a clean archive. See [results](TEST_RESUL
 ## Journal synchronization
 
 After `1774cb6` on PR #2, unacknowledged simulated events are retained and scoped to the enrolled device. Android persists each batch before acknowledging it. Replay and cross-device denial passed in the 20-test PHP suite (178 assertions). Local Gradle builds and the JVM test were rerun. Check the GitHub journal job for emulator results. Next run the physical-device checklist under approved pilot conditions. No transport, hosted deployment or signing key is enabled.
+
+## Rate-limit fix
+
+Application code checkpoint `1c9824a2dc78858974bcd64bc936708c09377ee7`, followed by the rate-limit regression fix in this commit on `feat/lalasms-core`, PR #2. The suite passed 21 tests / 202 assertions and the browser navigation sweep passed. See TEST_RESULTS.md for concurrency and outage checks. Use `git rev-parse HEAD` for the exact fix revision. Next obtain authorized physical hardware, staging access and pilot prerequisites. No live SMS or production readiness claim.

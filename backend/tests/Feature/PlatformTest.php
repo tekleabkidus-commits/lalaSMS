@@ -54,4 +54,17 @@ class PlatformTest extends TestCase
         $this->expectException(QueryException::class);
         DB::table('ledger')->delete();
     }
+
+    public function test_navigation_does_not_consume_security_rate_limit()
+    {
+        $this->actingAs(User::factory()->create(['role' => 'owner']));
+        for ($i = 0; $i < 12; $i++) {
+            $this->getJson('/console/me')->assertOk();
+        }
+        for ($i = 0; $i < 10; $i++) {
+            $this->getJson('/console/security')->assertOk();
+        }
+        $this->getJson('/console/security')->assertTooManyRequests();
+        $this->getJson('/console/tenants')->assertOk();
+    }
 }

@@ -13,8 +13,8 @@ Route::get('/', fn () => is_file(public_path('index.html')) ? response()->file(p
 Route::get('csrf', fn () => ['token' => csrf_token()]);
 use App\Http\Controllers\Security;
 
-Route::post('login', [Security::class, 'login'])->middleware('throttle:6,1');
-Route::middleware(['auth', Access::class.':both,overview', 'throttle:10,1'])->group(function () {
+Route::post('login', [Security::class, 'login'])->middleware('throttle:6,1,login:');
+Route::middleware(['auth', Access::class.':both,overview', 'throttle:10,1,security:'])->group(function () {
     Route::get('console/security', fn (Request $r) => ['data' => [['id' => $r->user()->id, 'email' => $r->user()->email, 'mfa' => (bool) $r->user()->mfa_secret]], 'total' => 1, 'last_page' => 1]);
     Route::post('console/security', [Security::class, 'manage']);
 });
@@ -29,7 +29,7 @@ Route::post('forgot', function (Request $r) {
     Password::sendResetLink($r->validate(['email' => 'required|email']));
 
     return ['ok' => true];
-})->middleware('throttle:3,1');
+})->middleware('throttle:3,1,forgot:');
 Route::post('reset', function (Request $r) {
     $status = Password::reset($r->validate(['email' => 'required|email', 'token' => 'required|string', 'password' => 'required|string|min:14|max:72|confirmed']), function ($user, $password) {
         $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
@@ -39,8 +39,8 @@ Route::post('reset', function (Request $r) {
     abort_unless($status === Password::PASSWORD_RESET, 422);
 
     return ['ok' => true];
-})->middleware('throttle:4,1');
-Route::middleware(['auth', 'throttle:180,1'])->group(function () {
+})->middleware('throttle:4,1,reset:');
+Route::middleware(['auth', 'throttle:180,1,console:'])->group(function () {
     foreach ([
         'both:overview' => ['me', 'overview'],
         'both:staff' => ['staff', 'roles'],
@@ -75,7 +75,7 @@ Route::middleware(['auth', Access::class.':tenant,contacts'])->prefix('console')
         Route::get($page, [Contacts::class, 'index'])->defaults('page', $page);
     }
     Route::post('contacts', [Contacts::class, 'save']);
-    Route::post('import', [Contacts::class, 'upload'])->middleware('throttle:5,1');
+    Route::post('import', [Contacts::class, 'upload'])->middleware('throttle:5,1,import:');
     Route::post('contacts/{id}', [Contacts::class, 'consent']);
     Route::post('templates', [Contacts::class, 'template']);
 });
@@ -90,7 +90,7 @@ use App\Domain\Messaging\MessageState;
 use App\Domain\Messaging\Simulation;
 use App\Jobs\Deliver;
 
-Route::middleware(['auth', Access::class.':platform,simulate', 'throttle:60,1'])->prefix('console')->group(function () {
+Route::middleware(['auth', Access::class.':platform,simulate', 'throttle:60,1,simulation:'])->prefix('console')->group(function () {
     Route::post('simulate/{id}', fn (Simulation $s, int $id) => $s->dispatch($id));
     Route::post('callback/{attempt}', function (Request $r, Simulation $s, string $attempt) {
         $state = $r->validate(['state' => 'required|in:sent,delivered,temporarily_failed,permanently_failed,unconfirmed'])['state'];
@@ -137,12 +137,12 @@ Route::middleware(['auth', Access::class.':tenant,tokens'])->prefix('console')->
 });
 use App\Http\Controllers\Reports;
 
-Route::middleware(['auth', 'throttle:60,1'])->group(function () {
+Route::middleware(['auth', 'throttle:60,1,reports:'])->group(function () {
     Route::get('console/usage', [Reports::class, 'usage'])->middleware(Access::class.':both,reports');
     Route::get('console/invoices', [Reports::class, 'invoices'])->middleware(Access::class.':both,billing');
     Route::get('console/notifications', [Reports::class, 'notifications'])->middleware(Access::class.':both,reports');
 });
-Route::get('ready', [Reports::class, 'health'])->middleware('throttle:120,1');
+Route::get('ready', [Reports::class, 'health'])->middleware('throttle:120,1,readiness:');
 Route::middleware(['auth', Access::class.':tenant,staff'])->prefix('console')->group(function () {
     Route::get('settings', fn (Request $r) => DB::table('tenants')->where('id', $r->user()->tenant_id)->select('id', 'name', 'timezone', 'quiet_start', 'quiet_end')->paginate());
     Route::post('settings', function (Request $r) {

@@ -19,3 +19,10 @@ Initial application checkpoint `a3295bca289e6ff6941b7f8602561e9c8bc5dbd8` on `fe
 The measured batch is a software correctness check. It is not a concurrency test or a carrier capacity measurement. HTTP webhook delivery was tested with a fake HTTP receiver. No live SMS, local Android instrumentation execution, carrier receipt, hosted staging, signing ceremony or production rollout occurred.
 
 The journal update after `1774cb6` adds the twentieth PHPUnit test, a second SQLite instrumentation test, and a separate GitHub Actions emulator job. Inspect the **journal** job at the target revision for device-test results. APK compilation alone does not execute those tests.
+
+## Further checks after 1c9824a
+
+- Rapid navigation through platform pages reproduced an HTTP 429 on Security. Added distinct limiter prefixes and a regression test checking both separation and enforcement. The updated suite passed 21 tests with 202 assertions. Chromium then exercised sign-in, 18 platform sections and a narrow overview against the cached build.
+- In an isolated staged database, 12 competing simulator requests for the same queued message produced one handoff, 11 conflicts, one charge and one attempt. Twelve concurrent sent callbacks left one sent receipt. This used parallel PHP processes, separate from the PHPUnit batch.
+- In an isolated process with unreachable database and queue ports, both clients raised connection errors. Three pending PostgreSQL events remained after the Redis failure. With connectivity restored, the Redis worker processed them. The endpoint was deliberately unapproved, so no external HTTP request was made and no event was marked delivered.
+- Built from a clean source archive including the journal migration, verified the readiness smoke test and rolled back and reapplied the journal migration in a disposable staging database. No hosted rollout performed.
