@@ -1,3 +1,62 @@
 <?php
+
+use App\Access;
+use App\Http\Controllers\Admin;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
-Route::get('/', fn()=>response()->json(['service'=>'LalaSMS','live_sms'=>false]));
+use Illuminate\Support\Str;
+
+Route::get('/', fn () => is_file(public_path('index.html')) ? response()->file(public_path('index.html')) : response()->json(['service' => 'LalaSMS', 'live_sms' => false]));
+Route::get('csrf', fn () => ['token' => csrf_token()]);
+Route::post('login', function (Request $r) {
+    $data = $r->validate(['email' => 'required|email', 'password' => 'required|string']);
+    abort_unless(Auth::attempt($data + ['active' => true]), 401);
+    $r->session()->regenerate();
+    Access::audit('login');
+
+    return ['token' => csrf_token()];
+})->middleware('throttle:6,1');
+Route::post('logout', function (Request $r) {
+    Auth::logout();
+    $r->session()->invalidate();
+    $r->session()->regenerateToken();
+
+    return ['token' => csrf_token()];
+});
+Route::get('reset/{token}', fn (string $token) => redirect('/?'.http_build_query(['token' => $token, 'email' => request('email')])))->name('password.reset');
+Route::post('forgot', function (Request $r) {
+    Password::sendResetLink($r->validate(['email' => 'required|email']));
+
+    return ['ok' => true];
+})->middleware('throttle:3,1');
+Route::post('reset', function (Request $r) {
+    $status = Password::reset($r->validate(['email' => 'required|email', 'token' => 'required|string', 'password' => 'required|string|min:14|max:72|confirmed']), function ($user, $password) {
+        $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+        $user->tokens()->delete();
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+    });
+    abort_unless($status === Password::PASSWORD_RESET, 422);
+
+    return ['ok' => true];
+})->middleware('throttle:4,1');
+Route::middleware(['auth', 'throttle:180,1'])->group(function () {
+    foreach ([
+        'both:overview' => ['me', 'overview'],
+        'both:staff' => ['staff', 'roles'],
+        'both:audit' => ['audit'],
+        'both:billing' => ['billing', 'ledger'],
+        'platform:tenants' => ['tenants'],
+        'platform:devices' => ['devices', 'sims', 'assignments'],
+        'both:reports' => ['messages', 'campaigns', 'receipts'],
+    ] as $key => $pages) {
+        foreach ($pages as $page) {
+            Route::get("console/$page", [Admin::class, 'index'])->defaults('page', $page)->middleware(Access::class.':'.str_replace(':', ',', $key));
+        }
+    }
+    foreach (['staff' => 'both,staff', 'roles' => 'both,staff', 'staff/{id}' => 'both,staff', 'tenants' => 'platform,tenants', 'tenants/{id}' => 'platform,tenants', 'adjust' => 'platform,billing', 'pricing' => 'platform,billing'] as $path => $guard) {
+        Route::post("console/$path", [Admin::class, str_contains($path, '/') ? 'toggle' : $path])->middleware(Access::class.':'.$guard);
+    }
+});
