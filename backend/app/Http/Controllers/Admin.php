@@ -15,7 +15,7 @@ class Admin
         $u = $r->user();
         $t = $u->tenant_id;
         if ($page === 'me') {
-            return ['name' => $u->name, 'role' => $u->role, 'tenant_id' => $t, 'abilities' => Access::abilities($u), 'roles' => in_array('staff', Access::abilities($u)) ? Access::roles($t) : [], 'simulation' => true];
+            return ['name' => $u->name, 'role' => $u->role, 'tenant_id' => $t, 'abilities' => Access::abilities($u), 'roles' => in_array('staff', Access::abilities($u)) ? Access::roles($t) : [], 'simulation' => ! config('lala.pilot') || ($t !== null && config('lala.pilot.tenant') !== $t)];
         }
         $scope = fn ($table) => DB::table($table)->when($t !== null, fn ($q) => $q->where('tenant_id', $t));
         if ($page === 'overview') {
@@ -30,8 +30,8 @@ class Admin
             'sims' => DB::table('sims'),
             'staff' => DB::table('users')->where('tenant_id', $t)->select('id', 'name', 'email', 'role', 'active'),
             'roles' => DB::table('roles')->where('tenant_id', $t),
-            'attempts' => $scope('attempts')->select('id', 'message_id', 'state', 'segments', 'updated_at'),
-            'messages' => $scope('messages')->select('id', 'campaign_id', 'segments', 'encoding', 'status', 'updated_at'),
+            'attempts' => $scope('attempts')->select('id', 'message_id', 'state', 'segments', 'pilot', 'updated_at'),
+            'messages' => $scope('messages')->select('id', 'campaign_id', 'segments', 'encoding', 'status', 'pilot', 'updated_at'),
             'campaigns' => $scope('campaigns')->select('id', 'name', 'scheduled_at', 'status', 'tenant_id'),
             default => $scope($page)
         };

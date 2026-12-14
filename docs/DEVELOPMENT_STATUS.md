@@ -36,3 +36,7 @@ Application code checkpoint `1c9824a2dc78858974bcd64bc936708c09377ee7`, followed
 ## Hosted instrumentation
 
 At a2dc5fd the two backend jobs, browser workflow and Android build passed on GitHub. The earlier API 35 emulator timed out before test execution. The updated workflow uses an isolated API 34 AVD, starts ADB first, reports startup diagnostics and checks the two named JUnit results. See the journal job on the current PR tip for its outcome.
+
+## 0.2.0 staging pilot
+
+See [the pilot guide](PILOT.md). Earlier statements about simulation-only builds still apply to debug and release. Staging now contains a live, default-role SMS handler and reviewed phone jobs. This version is for controlled tests on dedicated handsets only. No phone or carrier testing has been performed.

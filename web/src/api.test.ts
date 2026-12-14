@@ -18,6 +18,7 @@ it("limits navigation by capability", () =>
     "messages",
     "receipts",
     "attempts",
+    "segment_results",
     "usage",
     "notifications",
     "security",

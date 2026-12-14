@@ -1,6 +1,7 @@
 export type Row = Record<string, any>;
 export type User = {
   name: string;
+  simulation?: boolean;
   tenant_id: number | null;
   abilities: string[];
   roles: Record<string, string[]>;

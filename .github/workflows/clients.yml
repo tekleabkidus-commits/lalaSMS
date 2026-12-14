@@ -42,7 +42,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:assembleStaging :app:lintStaging
       - run: cd app/build/outputs/apk && sha256sum debug/*.apk release/*.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:

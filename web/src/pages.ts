@@ -45,9 +45,11 @@ export const pages: Record<string, Page> = {
   messages: ["Messages", MessagesSquare, "reports"],
   receipts: ["Delivery events", Activity, "reports"],
   attempts: ["Attempts", ListChecks, "reports"],
+  segment_results: ["SMS segments", ListChecks, "reports"],
   usage: ["Usage reports", ChartColumn, "reports"],
   notifications: ["Notifications", Activity, "reports"],
   invoices: ["Invoices", FileText, "billing"],
+  inbox: ["Business replies", MessagesSquare, "contacts"],
   contacts: [
     "Contacts",
     Contact,
@@ -126,7 +128,9 @@ export const help: Record<string, string> = {
   days: "1–90",
   scheduled_at: "Local time. Leave empty to activate on approval.",
   source: "Document the consent or opt-out source",
-  evidence: "Operator approval reference for this simulation",
+  evidence: "Operator approval reference",
+  confirmation:
+    "Type SEND REAL SMS to allow one reviewed send on the paired test phone. Carrier charges may apply.",
   shared: "Permit more than one tenant",
   timezone: "IANA time zone, e.g. Africa/Addis_Ababa",
   quiet_start: "Local hour 0–23",

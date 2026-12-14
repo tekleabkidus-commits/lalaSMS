@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
-import { MessageSquareText, X, ArrowRight, LockKeyhole } from "lucide-react";
+import { X, ArrowRight, LockKeyhole } from "lucide-react";
 import { label, request, type Row, type User } from "./api";
 import { type Dialog, help } from "./pages";
 export function Brand() {
   return (
     <div className="brand">
       <i>
-        <MessageSquareText size={22} />
+        <img src="/lala.svg" width="38" height="38" alt="" />
       </i>
       LalaSMS
     </div>
@@ -143,7 +143,7 @@ export function Login({ reload }: { reload: () => void }) {
             {mode === "login" ? "Forgot password?" : "Return to sign in"}
           </button>
           <small>
-            <LockKeyhole size={14} /> Simulation environment · SMS disabled
+            <LockKeyhole size={14} /> Authorized access only
           </small>
         </form>
       </section>

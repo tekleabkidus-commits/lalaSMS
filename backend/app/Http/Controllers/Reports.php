@@ -25,6 +25,7 @@ class Reports
  count(*) filter(where status in ('sent','delivered')) as sent_including_delivered,
  count(*) filter(where status='delivered') as delivered,
  count(*) filter(where status='unconfirmed') as unconfirmed,
+ count(*) filter(where status='partial') as partial, count(*) filter(where status='delivery_failed') as delivery_failed,
  count(*) filter(where status in ('temporarily_failed','permanently_failed','failed')) as failed,
  count(*) filter(where status='suppressed') as suppressed")
             ->groupBy('period', 'tenant_id')->orderByDesc('period')->orderBy('tenant_id')->paginate(50);
@@ -45,7 +46,7 @@ class Reports
     public function notifications(Request $r)
     {
         $t = $r->user()->tenant_id;
-        $q = DB::table('messages')->whereIn('status', ['unconfirmed', 'permanently_failed', 'temporarily_failed'])->when($t, fn ($q) => $q->where('tenant_id', $t))->selectRaw("id,tenant_id,'Message '||status as alert, updated_at as observed");
+        $q = DB::table('messages')->whereIn('status', ['unconfirmed', 'failed', 'partial', 'delivery_failed', 'permanently_failed', 'temporarily_failed'])->when($t, fn ($q) => $q->where('tenant_id', $t))->selectRaw("id,tenant_id,'Message '||status as alert, updated_at as observed");
         if (in_array('billing', Access::abilities($r->user()))) {
             $q->unionAll(DB::table('tenants')->when($t, fn ($q) => $q->where('id', $t))->whereRaw('balance + credit_limit < price * 10 AND free_segments < 10')->selectRaw("id,id,'Low balance',now()"));
         }

@@ -26,3 +26,17 @@ The journal update after `1774cb6` adds the twentieth PHPUnit test, a second SQL
 - In an isolated staged database, 12 competing simulator requests for the same queued message produced one handoff, 11 conflicts, one charge and one attempt. Twelve concurrent sent callbacks left one sent receipt. This used parallel PHP processes, separate from the PHPUnit batch.
 - In an isolated process with unreachable database and queue ports, both clients raised connection errors. Three pending PostgreSQL events remained after the Redis failure. With connectivity restored, the Redis worker processed them. The endpoint was deliberately unapproved, so no external HTTP request was made and no event was marked delivered.
 - Built from a clean source archive including the journal migration, verified the readiness smoke test and rolled back and reapplied the journal migration in a disposable staging database. No hosted rollout performed.
+
+## 0.2.0 staging pilot
+
+- PostgreSQL test database with PHPUnit ran 27 tests and 310 assertions successfully. Pilot tests exercise authorization, cross-device denial, stale approval, consent changes, multipart results and replay, encrypted reply storage, tenant isolation, suppression and bounded retry drafts.
+- Web build, two Vitest tests and one Playwright test of tenant setup and consent passed. The browser test does not exercise live sending.
+- Three Android JVM tests passed, including multipart aggregation. Built debug, staging, release and the debug instrumentation APK. Staging lint completed with zero errors and 31 warnings. The staging signature verified. Only staging declares SEND_SMS.
+- No device or emulator was attached. Android instrumentation, SIM operation, default role handover, real carrier delivery and MMS remain unverified.
+
+## 0.3.0 navy interface
+
+- The Android debug, release, staging and debug instrumentation APK builds completed. Three JVM tests passed. Staging lint reported zero errors and 29 warnings. The v2 debug signature verified with the same certificate as the 0.2.0 staging APK.
+- Four Chromium workflows passed. Three load the exact staging interface files with a simulated Android message port. They cover onboarding, monitor mode, SMS text escaping, selection of a second SIM, confirmation, report details, retry drafts, theme switching and campaign review and pause. The other workflow exercises tenant setup and consent. Two web unit tests and the production web build passed.
+- Visual review used fixture data at 412, 360 and 320 CSS pixels wide. System bars, the keyboard and role requests are provided by Android. The device test and physical carrier checks are still outstanding. No live messages were sent.
+- Laravel passed 27 tests and 312 assertions, including a check that the campaign queue metadata omits message text and phone numbers.

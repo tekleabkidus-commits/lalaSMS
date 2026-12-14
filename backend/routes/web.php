@@ -48,7 +48,7 @@ Route::middleware(['auth', 'throttle:180,1,console:'])->group(function () {
         'both:billing' => ['billing', 'ledger'],
         'platform:tenants' => ['tenants'],
         'platform:devices' => ['devices', 'sims', 'assignments'],
-        'both:reports' => ['messages', 'campaigns', 'receipts', 'attempts'],
+        'both:reports' => ['messages', 'campaigns', 'receipts', 'attempts', 'segment_results'],
     ] as $key => $pages) {
         foreach ($pages as $page) {
             Route::get("console/$page", [Admin::class, 'index'])->defaults('page', $page)->middleware(Access::class.':'.str_replace(':', ',', $key));
@@ -135,6 +135,7 @@ Route::middleware(['auth', Access::class.':tenant,tokens'])->prefix('console')->
         return ['ok' => true];
     });
 });
+use App\Http\Controllers\Pilot;
 use App\Http\Controllers\Reports;
 
 Route::middleware(['auth', 'throttle:60,1,reports:'])->group(function () {
@@ -166,3 +167,11 @@ Route::middleware(['auth', Access::class.':platform,devices'])->prefix('console'
     Route::get('pools', fn () => DB::table('sims')->whereNotNull('pool')->selectRaw('pool,count(*) as total,count(*) filter(where available and approved) as available_approved')->groupBy('pool')->orderBy('pool')->paginate(50));
 });
 Route::get('console/groups', fn (Request $r) => DB::table('contacts')->where('tenant_id', $r->user()->tenant_id)->whereNotNull('group_name')->where('group_name', '!=', '')->selectRaw('group_name,count(*) as contacts')->groupBy('group_name')->orderBy('group_name')->paginate(50))->middleware(['auth', Access::class.':tenant,contacts']);
+
+Route::post('console/messages/{id}/pilot', [Pilot::class, 'enable'])
+    ->middleware(['auth', Access::class.':tenant,approve'])->whereNumber('id');
+Route::middleware(['auth', Access::class.':tenant,contacts'])->group(function () {
+    Route::get('console/inbox', [Pilot::class, 'inbox']);
+    Route::post('console/inbox/{id}', [Pilot::class, 'resolve'])->whereNumber('id');
+});
+Route::post('console/messages/{id}/retry', [Pilot::class, 'retry'])->middleware(['auth', Access::class.':tenant,approve'])->whereNumber('id');

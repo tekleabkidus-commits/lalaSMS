@@ -6,6 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,7 +24,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = if(isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            val colors = if (isSystemInDarkTheme()) darkColorScheme(
+                primary = Color(0xFFC0DEFD), onPrimary = Color(0xFF16283E),
+                background = Color(0xFF0C1622), surface = Color(0xFF0C1622), onSurface = Color(0xFFF5F9FF),
+                surfaceVariant = Color(0xFF172638), onSurfaceVariant = Color(0xFFB8C9DA), outline = Color(0xFFB8C9DA),
+            ) else lightColorScheme(
+                primary = Color(0xFF16283E), onPrimary = Color.White,
+                background = Color(0xFFF5F8FB), surface = Color(0xFFF5F8FB), onSurface = Color(0xFF15263B),
+                surfaceVariant = Color(0xFFDFEAF5), onSurfaceVariant = Color(0xFF53657A), outline = Color(0xFF53657A),
+            )
+            MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize()) { Console() }
             }
         }
@@ -71,8 +84,11 @@ class MainActivity : ComponentActivity() {
         }
         Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("LalaSMS",style=MaterialTheme.typography.headlineLarge)
-            Text("Gateway v${BuildConfig.VERSION_NAME} · Simulation only",color=MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Image(painterResource(R.drawable.lala), null, Modifier.size(42.dp).background(Color(0xFF16283E), RoundedCornerShape(14.dp)))
+                Text("LalaSMS",style=MaterialTheme.typography.headlineLarge)
+            }
+            Text(if(BuildConfig.BUILD_TYPE=="staging") "SMS pilot · Approve jobs in Campaigns" else "Gateway v${BuildConfig.VERSION_NAME} · Simulation only",color=MaterialTheme.colorScheme.primary)
             Text(status)
             prefs.getString("notice",null)?.let { Text(it) }
             if (!paired) {

@@ -40,7 +40,7 @@ class Gateway
             $device = DB::table('devices')->where('credential', hash('sha256', $r->bearerToken() ?? ''))->where('revoked', false)->lockForUpdate()->first();
             abort_unless($device, 401);
             $events = DB::table('receipts')->join('attempts', 'attempts.id', '=', 'receipts.attempt_id')
-                ->join('sims', 'sims.id', '=', 'attempts.sim_id')->where('sims.device_id', $device->id);
+                ->join('sims', 'sims.id', '=', 'attempts.sim_id')->where('sims.device_id', $device->id)->where('attempts.pilot', false);
             if ($r->is('api/gateway/journal')) {
                 $ids = $r->validate(['events' => 'required|array|max:100', 'events.*' => 'integer|min:1|distinct'])['events'];
                 $mine = $events->whereIn('receipts.id', $ids)->pluck('receipts.id');

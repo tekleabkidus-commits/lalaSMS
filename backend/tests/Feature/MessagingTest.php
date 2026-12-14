@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class MessagingTest extends TestCase
@@ -206,5 +207,116 @@ class MessagingTest extends TestCase
         $this->postJson('/api/gateway/heartbeat', $data)->assertJsonCount(0, 'simulation_history');
         app(Simulation::class)->callback($attempt, MessageState::Sent);
         $this->postJson('/api/gateway/heartbeat', $data)->assertJsonPath('simulation_history.0.state', 'sent');
+    }
+
+    private function pilot(): array
+    {
+        $this->consent();
+        $id = $this->approve();
+        $device = DB::table('devices')->value('id');
+        DB::table('devices')->where('id', $device)->update(['credential' => hash('sha256', 'phone-key')]);
+        $auth = ['Authorization' => 'Bearer phone-key'];
+        $this->postJson('/api/gateway/pilot/review', compact('id'), $auth)->assertNotFound();
+        config(['lala.pilot' => ['tenant' => $this->tenant, 'device' => $device, 'recipients' => ['+251911111111']]]);
+        $this->postJson("/console/messages/$id/pilot", ['confirmation' => 'no'])->assertForbidden();
+        $this->postJson("/console/messages/$id/pilot", ['confirmation' => 'SEND REAL SMS'])->assertOk();
+        $this->postJson('/api/gateway/pilot/review', compact('id'))->assertUnauthorized();
+        $job = $this->postJson('/api/gateway/pilot/review', compact('id'), $auth)->assertOk()->json();
+
+        return [$job, $auth];
+    }
+
+    public function test_pilot_reviews_and_reconciles_out_of_order_parts()
+    {
+        [$job,$auth] = $this->pilot();
+        $claim = '/api/gateway/pilot/claim';
+        $this->postJson($claim, ['body' => 'changed'] + $job, $auth)->assertStatus(409);
+        $attempt = $this->postJson($claim, $job, $auth)->assertOk()->json('attempt_id');
+        $this->postJson($claim, $job, $auth)->assertNotFound();
+        $result = '/api/gateway/pilot/result';
+        $event = ['attempt' => $attempt, 'index' => 1, 'sent' => -1];
+        $this->postJson($result, $event + ['delivery' => 0], $auth)->assertJson(['status' => 'dispatching']);
+        $this->postJson($result, $event, $auth)->assertJson(['status' => 'dispatching']);
+        $this->postJson($result, ['sent' => 2] + $event, $auth)->assertStatus(409);
+        $this->postJson($result, ['index' => 2] + $event, $auth)->assertNotFound();
+        $this->postJson($result, ['index' => 0, 'delivery' => 32] + $event, $auth)->assertJson(['status' => 'sent']);
+        $this->postJson($result, ['index' => 0, 'delivery' => 0] + $event, $auth)->assertJson(['status' => 'delivered']);
+        $this->assertDatabaseCount('segment_results', 2);
+        $this->assertDatabaseCount('ledger', 1);
+    }
+
+    public function test_pilot_partial_result_and_timeout()
+    {
+        [$job,$auth] = $this->pilot();
+        $attempt = $this->postJson('/api/gateway/pilot/claim', $job, $auth)->assertOk()->json('attempt_id');
+        app(Simulation::class)->callback($attempt, MessageState::Unknown, true);
+        $result = '/api/gateway/pilot/result';
+        $this->postJson($result, ['attempt' => $attempt, 'index' => 0, 'sent' => 4], $auth)->assertJson(['status' => 'unconfirmed']);
+        $this->postJson($result, ['attempt' => $attempt, 'index' => 1, 'sent' => -1], $auth)->assertJson(['status' => 'partial']);
+        $this->expectException(HttpException::class);
+        app(Simulation::class)->callback($attempt, MessageState::Sent);
+    }
+
+    public function test_consent_rechecked_after_phone_review()
+    {
+        [$job,$auth] = $this->pilot();
+        $this->consent(false);
+        $this->postJson('/api/gateway/pilot/claim', $job, $auth)->assertStatus(409);
+        $this->assertDatabaseCount('attempts', 0);
+    }
+
+    public function test_pilot_stop_is_idempotent_and_business_inbox_is_scoped()
+    {
+        [$job,$auth] = $this->pilot();
+        $this->postJson('/api/gateway/pilot/queue', [], $auth)->assertJson(['ids' => [$job['id']],
+            'jobs' => [['id' => $job['id'], 'subscription' => $job['subscription'], 'segments' => $job['segments']]],
+        ])->assertJsonMissingPath('jobs.0.phone')->assertJsonMissingPath('jobs.0.body');
+        $attempt = $this->postJson('/api/gateway/pilot/claim', $job, $auth)->assertOk()->json('attempt_id');
+        $reply = ['attempt' => $attempt, 'body' => 'I confirm', 'external_id' => (string) Str::uuid()];
+        $this->postJson('/api/gateway/pilot/reply', ['body' => 'OTP 1234'] + $reply, $auth)->assertStatus(422);
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson('/api/gateway/pilot/reply', $reply, $auth)->assertOk();
+        }
+        $this->assertDatabaseCount('replies', 1);
+        self::assertNotSame('I confirm', DB::table('replies')->value('body'));
+        $this->getJson('/console/inbox')->assertJsonPath('data.0.body', 'I confirm');
+        $other = DB::table('tenants')->insertGetId(['name' => 'B']);
+        $this->actingAs(User::factory()->create(['tenant_id' => $other, 'role' => 'owner']))->getJson('/console/inbox')->assertJsonPath('total', 0);
+        $this->actingAs($this->owner);
+        $next = $this->approve();
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson('/api/gateway/pilot/stop', compact('attempt'), $auth)->assertOk();
+        }
+        $this->assertDatabaseCount('suppressions', 1);
+        $this->assertDatabaseHas('messages', ['id' => $next, 'status' => 'suppressed']);
+    }
+
+    public function test_retry_only_creates_one_new_draft_after_all_parts_confirm_no_service()
+    {
+        [$job,$auth] = $this->pilot();
+        $attempt = $this->postJson('/api/gateway/pilot/claim', $job, $auth)->assertOk()->json('attempt_id');
+        foreach ([0, 1] as $index) {
+            $this->postJson('/api/gateway/pilot/result', compact('attempt', 'index') + ['sent' => 4], $auth)->assertOk();
+        }
+        $url = '/console/messages/'.$job['id'].'/retry';
+        $this->postJson($url)->assertStatus(409);
+        $this->travel(6)->minutes();
+        $this->postJson($url)->assertOk();
+        $this->postJson($url)->assertStatus(409);
+        $this->assertDatabaseCount('attempts', 1);
+        $this->assertDatabaseHas('messages', ['status' => 'draft', 'pilot' => false]);
+    }
+
+    public function test_pilot_authorization_expires_and_other_devices_cannot_view_or_claim()
+    {
+        [$job,$auth] = $this->pilot();
+        DB::table('devices')->insert(['name' => 'other', 'credential' => hash('sha256', 'device-two')]);
+        $other = ['Authorization' => 'Bearer device-two'];
+        foreach (['claim', 'review'] as $action) {
+            $this->postJson('/api/gateway/pilot/'.$action, $job, $other)->assertNotFound();
+        }
+        $this->travel(25)->hours();
+        $this->postJson('/api/gateway/pilot/claim', $job, $auth)->assertNotFound();
+        $this->assertDatabaseCount('attempts', 0);
     }
 }

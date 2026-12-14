@@ -252,6 +252,23 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
         "name assignment_id body scheduled_at?",
         { group_name: r.group_name },
       );
+    if (
+      page === "messages" &&
+      r.pilot &&
+      r.status === "failed" &&
+      tenant &&
+      can("approve")
+    )
+      add("Create retry draft", path + "/retry");
+    if (page === "inbox") {
+      if (r.status === "open") add("Resolve");
+      if (can("campaigns"))
+        add("Draft reply", "campaigns", "body", {
+          name: "Reply #" + r.id,
+          phones: r.phone,
+          assignment_id: r.assignment_id,
+        });
+    }
     if (page === "contacts") {
       add("Record consent", path, "source", { granted: true });
       add("Opt out", path, "source", { granted: false });
@@ -276,8 +293,22 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
         if (!["approve", "resume"].includes(action) || can("approve"))
           add(label(action), path, undefined, { action });
     }
-    if (page === "messages" && r.status === "queued" && can("simulate"))
+    if (
+      page === "messages" &&
+      r.status === "queued" &&
+      !r.pilot &&
+      can("simulate")
+    )
       add("Simulate", "simulate/" + r.id);
+    if (
+      page === "messages" &&
+      r.status === "queued" &&
+      !r.pilot &&
+      tenant &&
+      user.role === "owner" &&
+      user.simulation === false
+    )
+      add("Authorize SMS #" + r.id, path + "/pilot", "confirmation");
     if (
       page === "messages" &&
       ["draft", "queued"].includes(r.status) &&
@@ -286,6 +317,7 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       add("Cancel", path + "/cancel");
     if (
       page === "attempts" &&
+      !r.pilot &&
       can("simulate") &&
       ["dispatching", "sent", "unconfirmed"].includes(r.state)
     )
@@ -347,7 +379,10 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
             Workspace <ChevronRight size={14} /> {title}
           </span>
           <span className="badge">
-            <Radio size={15} /> Simulation only
+            <Radio size={15} />{" "}
+            {user.simulation === false
+              ? "SMS pilot enabled"
+              : "Simulation only"}
           </span>
           <button
             aria-label="Toggle theme"
@@ -365,7 +400,7 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
               <h1>{title}</h1>
               <small>
                 {page === "overview"
-                  ? "Workspace totals and simulated delivery activity"
+                  ? "Workspace totals and delivery activity"
                   : (data?.total ?? "…") + " records"}{" "}
                 · Refreshes every 15s
               </small>
@@ -501,7 +536,11 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
                                     : ""
                                 }
                               >
-                                {display(v)}
+                                {k === "pilot"
+                                  ? v
+                                    ? "Phone"
+                                    : "Simulation"
+                                  : display(v)}
                               </span>
                             </td>
                           ))}

@@ -47,7 +47,7 @@ class Deliver implements ShouldQueue
         if (! $hook->active || ! self::permitted($hook->tenant_id, $hook->url) || ! DB::table('tenants')->where('id', $hook->tenant_id)->value('active')) {
             return;
         }
-        $body = json_encode(['event_id' => $this->id, 'message_id' => $delivery->message_id, 'status' => $delivery->state, 'simulation' => true], JSON_THROW_ON_ERROR);
+        $body = json_encode(['event_id' => $this->id, 'message_id' => $delivery->message_id, 'status' => $delivery->state, 'simulation' => ! DB::table('messages')->where('id', $delivery->message_id)->value('pilot')], JSON_THROW_ON_ERROR);
         $time = (string) time();
         $signature = hash_hmac('sha256', $time.'.'.$body, decrypt($hook->secret));
         $response = Http::withoutRedirecting()->timeout(8)->withHeaders(['X-Lala-Time' => $time, 'X-Lala-Signature' => $signature])->withBody($body, 'application/json')->post($hook->url);

@@ -85,22 +85,25 @@ class Sync(private val context: Context) {
         context.getSystemService(android.telephony.TelephonyManager::class.java)
             .createForSubscriptionId(subscription).signalStrength?.level
     }.getOrNull()
-    fun heartbeat() {
+    fun authorized(path:String, data:JSONObject):JSONObject {
         val bytes = Base64.decode(prefs.getString("key",null)!!,Base64.NO_WRAP)
         val key = cipher(Cipher.DECRYPT_MODE,bytes.copyOf(12)).doFinal(bytes,12,bytes.size-12)
-        val result = post(prefs.getString("host",null)!!,"heartbeat",health(),String(key))
+        return post(prefs.getString("host",null)!!,path,data,String(key))
+    }
+    fun heartbeat() {
+        val result = authorized("heartbeat",health())
         check(!result.getBoolean("live_sms"))
         val history = result.getJSONArray("simulation_history")
         if (history.length()>0) {
             val events = Journal(context).use { journal -> journal.persist(history) }
             // If the network fails after commit, the server repeats unacknowledged events.
-            post(prefs.getString("host",null)!!,"journal",JSONObject().put("events",events),String(key))
+            authorized("journal",JSONObject().put("events",events))
         }
         val release = result.optJSONObject("release")
         val notice = if (release != null && release.getString("version") != BuildConfig.VERSION_NAME)
             "Published version " + release.getString("version") + " · SHA-256 " + release.getString("sha256")
         else null
-        prefs.edit().putString("notice",notice).putBoolean("remote",result.getBoolean("paused")).putString("last",Date().toString()).apply()
+        prefs.edit().putString("notice",notice).putBoolean("remote",result.getBoolean("paused")).putLong("lastAt",System.currentTimeMillis()).putString("last",Date().toString()).apply()
     }
 }
 class Monitor(context: Context, params: WorkerParameters): Worker(context,params) {
