@@ -19,7 +19,7 @@ class Reports
         $tenant = $r->user()->tenant_id;
 
         return DB::table('messages')->when($tenant, fn ($q) => $q->where('tenant_id', $tenant))
-            ->when($r->filled('campaign'), fn ($q) => $q->where('campaign_id', $r->integer('campaign')))
+            ->when($r->filled('campaign'), fn ($q) => $q->whereIn('campaign_id', DB::table('campaigns')->select('id')->where('series_id', $r->integer('campaign'))))
             ->where('created_at', '>=', $start)->where('created_at', '<', $end)
             ->selectRaw("date_trunc('$unit',created_at) as period,tenant_id,count(*) as total,sum(segments) as segments,
  count(*) filter(where status in ('sent','delivered')) as sent_including_delivered,
@@ -50,8 +50,8 @@ class Reports
         if (in_array('billing', Access::abilities($r->user()))) {
             $q->unionAll(DB::table('tenants')->when($t, fn ($q) => $q->where('id', $t))->whereRaw('balance + credit_limit < price * 10 AND free_segments < 10')->selectRaw("id,id,'Low balance',now()"));
         }
-        if (! $t && in_array('devices', Access::abilities($r->user()))) {
-            $q->unionAll(DB::table('devices')->where('revoked', false)->where('last_seen', '<', now()->subMinutes(3))->selectRaw("id,null::bigint,'Device offline',last_seen"));
+        if (in_array('devices', Access::abilities($r->user()))) {
+            $q->unionAll(DB::table('devices')->when($t, fn ($q) => $q->where('tenant_id', $t))->where('revoked', false)->where('last_seen', '<', now()->subMinutes(3))->selectRaw("id,tenant_id,'Device offline',last_seen"));
         }
 
         return $q->orderByDesc('observed')->paginate(50);

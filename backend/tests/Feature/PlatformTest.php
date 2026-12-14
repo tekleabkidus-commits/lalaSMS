@@ -35,7 +35,7 @@ class PlatformTest extends TestCase
         $this->postJson('/console/staff/'.$other->id, ['active' => false])->assertNotFound();
         $this->getJson('/console/tenants')->assertForbidden();
         $this->postJson('/console/roles', ['name' => 'reader', 'abilities' => ['reports']])->assertOk();
-        $this->postJson('/console/roles', ['name' => 'bad', 'abilities' => ['devices']])->assertUnprocessable();
+        $this->postJson('/console/roles', ['name' => 'bad', 'abilities' => ['tenants']])->assertUnprocessable();
         $this->actingAs($other)->getJson('/console/staff')->assertForbidden();
         $this->getJson('/console/billing')->assertForbidden();
         DB::table('tenants')->where('id', $b)->update(['active' => false]);

@@ -18,10 +18,12 @@ import {
   ArrowUpRight,
   Inbox,
   ChevronRight,
+  ArrowLeft,
 } from "lucide-react";
 import { request, label, csv, display, type Row, type User } from "./api";
 import { Brand, Editor, Login } from "./Forms";
 import { navigation, pages, type Dialog } from "./pages";
+import { CampaignMessages, type Campaign } from "./Campaign";
 import "./style.css";
 function Overview({
   data: d,
@@ -140,6 +142,8 @@ function Empty({ text }: { text: string }) {
   );
 }
 function Workspace({ user, reload }: { user: User; reload: () => void }) {
+  const [campaign, selectCampaign] = useState<Campaign>();
+  const [sendId, selectSend] = useState<number>();
   const [period, range] = useState("");
   const [page, setPage] = useState("overview"),
     [num, number] = useState(1),
@@ -154,7 +158,10 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
   const [title, Icon, , create, fields] = pages[page];
   const can = (a: string) => user.abilities.includes(a),
     tenant = user.tenant_id !== null;
-  const go = (k: string) => {
+  const go = (k: string, selected?: Campaign, send?: number) => {
+    selectCampaign(selected);
+    selectSend(send);
+    show("");
     setPage(k);
     number(1);
     find("");
@@ -169,9 +176,12 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       try {
         const d = await request(
           "/console/" +
-            page +
+            (page === "campaigns" && campaign
+              ? "campaigns/" + campaign.id + "/sends"
+              : page) +
             "?page=" +
             num +
+            (sendId ? "&send=" + sendId : "") +
             (page === "usage" ? period : ""),
         );
         if (valid) {
@@ -191,7 +201,7 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       valid = false;
       clearInterval(t);
     };
-  }, [page, num, tick, period]);
+  }, [page, num, tick, period, campaign, sendId]);
   const open = (title: string, path: string, fields?: string, fixed?: Row) =>
     edit({ title, path, fields, fixed, key: crypto.randomUUID() });
   const rows: Row[] = data?.data || [];
@@ -230,27 +240,35 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       });
       add("Revoke", path, undefined, { action: "revoke" });
     }
-    if (page === "sims" && user.role === "owner")
-      add("Set policy", path, "phone per_minute evidence shared pool?");
+    if (page === "sims" && !tenant && user.role === "owner")
+      if (r.tenant_id != null)
+        add("Set policy", path, "phone per_minute evidence", { shared: false });
+      else add("Set policy", path, "phone per_minute evidence shared pool?");
     if (page === "assignments" && r.active)
       add("Unassign", page, undefined, {
         active: false,
         tenant_id: r.tenant_id,
         sim_id: r.sim_id,
       });
-    if (page === "templates" && can("campaigns"))
-      add(
-        "Use template",
-        "campaigns",
-        "name assignment_id phones? group_name? scheduled_at?",
-        { body: r.body },
-      );
-    if (page === "groups" && can("campaigns"))
-      add(
-        "Draft campaign",
-        "campaigns",
-        "name assignment_id body scheduled_at?",
-        { group_name: r.group_name },
+    if ((page === "templates" || page === "groups") && can("campaigns"))
+      buttons.push(
+        <button
+          key="new"
+          onClick={() =>
+            edit({
+              title: "New campaign",
+              path: "campaigns",
+              fields: "name",
+              key: crypto.randomUUID(),
+              preset:
+                page === "templates"
+                  ? { body: r.body }
+                  : { group_name: r.group_name },
+            })
+          }
+        >
+          {page === "templates" ? "Use template" : "Draft campaign"}
+        </button>,
       );
     if (
       page === "messages" &&
@@ -282,16 +300,15 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
         { tenant_id: r.id },
       );
     }
-    if (page === "campaigns" && tenant && can("campaigns")) {
-      const allowed: Record<string, string[]> = {
-        draft: ["approve", "cancel"],
-        active: ["pause", "cancel"],
-        scheduled: ["pause", "cancel"],
-        paused: ["resume", "cancel"],
-      };
-      for (const action of allowed[r.status] || [])
-        if (!["approve", "resume"].includes(action) || can("approve"))
-          add(label(action), path, undefined, { action });
+    if (page === "campaigns") {
+      buttons.push(
+        <button
+          key="open"
+          onClick={() => go("campaigns", { id: r.id, name: r.name })}
+        >
+          Open campaign
+        </button>,
+      );
     }
     if (
       page === "messages" &&
@@ -330,7 +347,29 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
     if (page === "tokens") add("Revoke");
     return buttons;
   }
-  const hasActions = visible.some((r) => actions(r).length);
+  const details = campaign && page === "campaigns";
+  const hasActions = !details && visible.some((r) => actions(r).length);
+  const pager = data && (
+    <div className="pager">
+      <small>
+        Page {num} of {data.last_page}
+      </small>
+      {[-1, 1].map((n) => (
+        <button
+          key={n}
+          disabled={num + n < 1 || num + n > data.last_page}
+          onClick={() => {
+            number(num + n);
+            setData(undefined);
+            find("");
+            choose("");
+          }}
+        >
+          {n < 0 ? "Previous" : "Next"}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div className={"shell " + (small ? "small " : "") + (dark ? "dark" : "")}>
       <aside>
@@ -395,13 +434,29 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
           </button>
         </header>
         <section className="content">
+          {campaign && (
+            <button
+              className="go-back"
+              onClick={() => go("campaigns", sendId ? campaign : undefined)}
+            >
+              <ArrowLeft size={16} />
+              {sendId ? "Back to campaign" : "All campaigns"}
+            </button>
+          )}
           <div className="heading">
-            <div>
-              <h1>{title}</h1>
+            <div className="min-w-0">
+              <h1 className="wrap-anywhere">
+                {sendId
+                  ? "Recipients for message #" + sendId
+                  : campaign?.name || title}
+              </h1>
               <small>
                 {page === "overview"
                   ? "Workspace totals and delivery activity"
-                  : (data?.total ?? "…") + " records"}{" "}
+                  : details
+                    ? "Campaign #" + campaign.id
+                    : (data?.total ?? "…") +
+                      (data?.total === 1 ? " record" : " records")}{" "}
                 · Refreshes every 15s
               </small>
             </div>
@@ -420,6 +475,8 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
                 </button>
               )}
               {create &&
+                !details &&
+                (page !== "devices" || tenant) &&
                 (page !== "releases" || user.role === "owner") &&
                 (page !== "campaigns" || can("campaigns")) && (
                   <button
@@ -432,10 +489,37 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
                 )}
             </div>
           </div>
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : !data ? (
-            <p role="status">Loading…</p>
+          {page === "devices" && (
+            <p className="context-note">
+              {tenant
+                ? "Enroll a phone for this tenant, then pair it in the Android app under Gateway → Device pairing."
+                : "Tenants enroll their own phones in the tenant portal. Existing shared devices stay under platform management."}
+            </p>
+          )}
+          {page === "sims" && tenant && (
+            <p className="context-note">
+              After the platform owner approves a SIM, its number appears in
+              Sender numbers automatically.
+            </p>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {!data ? (
+            !error && <p role="status">Loading…</p>
+          ) : details ? (
+            <CampaignMessages
+              key={campaign.id}
+              campaign={campaign}
+              data={data}
+              user={user}
+              edit={edit}
+              refresh={() => {
+                number(1);
+                selectCampaign({ id: campaign.id, name: campaign.name });
+                refresh((v) => v + 1);
+              }}
+              recipients={(id) => go("messages", campaign, id)}
+              paginate={pager}
+            />
           ) : page === "overview" ? (
             <Overview data={data} go={go} user={user} />
           ) : (
@@ -523,25 +607,41 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
                         <tr key={JSON.stringify(r)}>
                           {Object.entries(r).map(([k, v]) => (
                             <td key={k}>
-                              <span
-                                className={
-                                  [
-                                    "state",
-                                    "status",
-                                    "active",
-                                    "approved",
-                                    "available",
-                                  ].includes(k)
-                                    ? "pill " + v
-                                    : ""
-                                }
-                              >
-                                {k === "pilot"
-                                  ? v
-                                    ? "Phone"
-                                    : "Simulation"
-                                  : display(v)}
-                              </span>
+                              {page === "campaigns" && k === "name" ? (
+                                <button
+                                  className="campaign-link"
+                                  onClick={() =>
+                                    go("campaigns", { id: r.id, name: r.name })
+                                  }
+                                >
+                                  {v}
+                                </button>
+                              ) : (
+                                <span
+                                  className={
+                                    [
+                                      "state",
+                                      "status",
+                                      "active",
+                                      "approved",
+                                      "available",
+                                    ].includes(k)
+                                      ? "pill " + v
+                                      : ""
+                                  }
+                                >
+                                  {k === "pilot"
+                                    ? v
+                                      ? "Phone"
+                                      : "Simulation"
+                                    : v &&
+                                        ((k === "created_at" &&
+                                          page === "campaigns") ||
+                                          k === "last_seen")
+                                      ? new Date(v).toLocaleString()
+                                      : display(v)}
+                                </span>
+                              )}
                             </td>
                           ))}
                           {hasActions && (
@@ -555,25 +655,7 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
                   </table>
                 </div>
               )}
-              <div className="pager">
-                <small>
-                  Page {num} of {data.last_page}
-                </small>
-                {[-1, 1].map((n) => (
-                  <button
-                    key={n}
-                    disabled={num + n < 1 || num + n > data.last_page}
-                    onClick={() => {
-                      number(num + n);
-                      setData(undefined);
-                      find("");
-                      choose("");
-                    }}
-                  >
-                    {n < 0 ? "Previous" : "Next"}
-                  </button>
-                ))}
-              </div>
+              {pager}
             </article>
           )}
         </section>
@@ -581,6 +663,7 @@ function Workspace({ user, reload }: { user: User; reload: () => void }) {
       {dialog && (
         <Editor
           dialog={dialog}
+          created={(c) => go("campaigns", c)}
           close={() => edit(undefined)}
           user={user}
           refresh={() => refresh((v) => v + 1)}

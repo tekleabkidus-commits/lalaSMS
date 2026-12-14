@@ -155,11 +155,13 @@ export function Editor({
   close,
   user,
   refresh,
+  created,
 }: {
   dialog: Dialog;
   close: () => void;
   user: User;
   refresh: () => void;
+  created: (c: { id: number; name: string; preset?: Row }) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -196,11 +198,18 @@ export function Editor({
         f.has("file") ? f : obj,
         d.key,
       );
+      if (d.path === "campaigns" && data.name) {
+        created({ id: data.id, name: data.name, preset: d.preset });
+        close();
+        return;
+      }
       refresh();
       if (data.code || data.credential)
         done(
           (data.code
-            ? "Activation code · expires in 10 minutes"
+            ? "Server address\n" +
+              location.origin +
+              "\n\nActivation code · expires in 10 minutes"
             : "Credential · save it now") +
             "\n" +
             (data.code || data.credential),
@@ -231,11 +240,44 @@ export function Editor({
           </button>
         </div>
         {result ? (
-          <pre>{result}</pre>
+          <>
+            <pre>{result}</pre>
+            {d.path === "devices" && (
+              <p>
+                On the phone, open Gateway → Device pairing. Enter the server
+                address and code, then tap Pair device and Sync now. Keep the
+                code private.
+              </p>
+            )}
+            <div className="flex justify-end">
+              <button type="button" className="primary" onClick={close}>
+                Done
+              </button>
+            </div>
+          </>
         ) : (
           <>
             {!fields.length && (
-              <p>Confirm this action for {d.path.replaceAll("/", " #")}?</p>
+              <p>
+                {d.path.startsWith("sends/")
+                  ? d.title +
+                    "? Other messages in this campaign will stay unchanged."
+                  : "Confirm this action for " +
+                    d.path.replaceAll("/", " #") +
+                    "?"}
+              </p>
+            )}
+            {d.path === "campaigns" && d.fields === "name" && (
+              <p>
+                You can add messages, recipients and schedules after creating
+                the campaign.
+              </p>
+            )}
+            {d.path.startsWith("sims/") && d.fixed?.shared === false && (
+              <p>
+                Approving this SIM assigns it to the device’s tenant
+                automatically.
+              </p>
             )}
             {fields.map((field) => {
               const name = field.replace("?", ""),
@@ -280,7 +322,9 @@ export function Editor({
                 );
               return (
                 <label key={name}>
-                  {label(name)}
+                  {d.path === "campaigns" && name === "name"
+                    ? "Campaign name"
+                    : label(name)}
                   {!required ? " (optional)" : ""}
                   {options ? (
                     <select name={name} required>
@@ -317,6 +361,11 @@ export function Editor({
                       name={name}
                       type={type}
                       required={required && type !== "checkbox"}
+                      maxLength={
+                        name === "name" && d.path === "campaigns"
+                          ? 100
+                          : undefined
+                      }
                       accept={type === "file" ? ".csv,.xlsx" : undefined}
                     />
                   )}
@@ -331,7 +380,11 @@ export function Editor({
                 Cancel
               </button>
               <button className="primary" disabled={busy}>
-                {fields.length ? "Save" : "Confirm"}
+                {d.path === "campaigns" && d.fields === "name"
+                  ? "Create campaign"
+                  : fields.length
+                    ? "Save"
+                    : "Confirm"}
               </button>
             </div>
           </>

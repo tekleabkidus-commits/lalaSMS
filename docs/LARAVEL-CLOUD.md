@@ -59,7 +59,13 @@ Click **Deploy**. The first command applies pending migrations. The second creat
 2. At the domain root, use the bootstrap email and password to sign in. Leave the authenticator code empty on the first sign-in. Verify that **Overview**, **Tenants** and **Devices** appear.
 3. Save the login securely. Remove both `LALA_BOOTSTRAP_` settings and the bootstrap command, keep the migration command and deploy again. The existing owner remains. Enable MFA in **Security** and set up transactional email before relying on password recovery.
 4. For scheduled processing, enable the scheduler once per minute. Configure a single supervised background process running `php artisan horizon` for Redis jobs. Check the cost of running background compute. Avoid an additional worker processing the same queue. Verify with `php artisan horizon:status` and `php artisan schedule:list`.
-5. To connect the phone, choose **Devices → Enroll device** in the dashboard. On Android, open **Gateway → Device pairing**. Enter the HTTPS domain without a path and the one-time code. Keep business sending disabled during testing. See [the phone guide](PILOT.md) for precautions.
+5. Create your tenant and sign in to that tenant’s portal. As a tenant owner or administrator choose **Devices → Enroll device**. On Android, open **Gateway → Device pairing**. Enter the HTTPS domain and one-time code shown in the portal. Sync the phone. The platform owner verifies the device and tenant under **SIM cards → Set policy**. Approval assigns the SIM to that tenant automatically. Keep business sending disabled during testing. See [the phone guide](PILOT.md) for precautions.
+
+## Upgrading an existing installation
+
+Back up PostgreSQL, deploy the updated main branch with **/backend** as the application directory and retain `php artisan migrate --force` in deploy commands. Keep your existing application key and database. Refresh any open dashboard tabs after deployment. No Android reinstall is required.
+
+The migration preserves previous phones and SIM assignments under platform management. A new phone belongs to the tenant that enrolled it. Each previous campaign keeps its existing send, schedule, recipients and history. New campaigns need only a name. Inside the campaign, choose **Add message** for each separate sender, audience, SMS and schedule. Approving, pausing or cancelling applies to that message alone.
 
 ## Recovery after a failed first deployment
 

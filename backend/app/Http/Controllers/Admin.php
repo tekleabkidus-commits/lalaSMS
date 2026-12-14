@@ -21,18 +21,35 @@ class Admin
         if ($page === 'overview') {
             $states = $scope('messages')->selectRaw('status,count(*) as total,sum(segments) as segments')->groupBy('status')->get();
 
-            return ['states' => $states, 'campaigns' => $scope('campaigns')->count(), 'contacts' => $scope('contacts')->count(), 'online' => $t ? null : DB::table('devices')->where('revoked', false)->where('last_seen', '>', now()->subMinutes(3))->count(), 'tenants' => $t ? null : DB::table('tenants')->count(), 'daily' => $scope('messages')->where('created_at', '>=', today()->subDays(6))->selectRaw('date(created_at) as day,count(*) as total')->groupByRaw('date(created_at)')->get()];
+            return ['states' => $states, 'campaigns' => $scope('campaign_series')->count(), 'contacts' => $scope('contacts')->count(), 'online' => ! in_array('devices', Access::abilities($u)) ? null : $scope('devices')->where('revoked', false)->where('last_seen', '>', now()->subMinutes(3))->count(), 'tenants' => $t ? null : DB::table('tenants')->count(), 'daily' => $scope('messages')->where('created_at', '>=', today()->subDays(6))->selectRaw('date(created_at) as day,count(*) as total')->groupByRaw('date(created_at)')->get()];
         }
         $q = match ($page) {
             'tenants' => DB::table('tenants')->select('id', 'name', 'active', 'created_at'),
             'billing' => DB::table('tenants')->when($t, fn ($q) => $q->where('id', $t)),
-            'devices' => DB::table('devices')->select('id', 'name', 'last_seen', 'paused', 'revoked', 'health'),
-            'sims' => DB::table('sims'),
+            'devices' => $scope('devices')->select('id', 'name')
+                ->when(! $t, fn ($q) => $q->addSelect('tenant_id')
+                    ->selectSub(DB::table('tenants')->select('name')->whereColumn('tenants.id', 'devices.tenant_id'), 'tenant'))
+                ->addSelect('last_seen', 'paused', 'revoked')
+                ->selectRaw("(health->>'battery') || '%' as battery, (health->>'local_pause')::boolean as phone_paused, health->>'version' as version"),
+            'sims' => DB::table('sims as s')->join('devices as d', 'd.id', 's.device_id')
+                ->select('s.id as id', 'd.name as device', 's.device_id')
+                ->when($t, fn ($q) => $q->where('d.tenant_id', $t),
+                    fn ($q) => $q->leftJoin('tenants as t', 't.id', 'd.tenant_id')->addSelect('d.tenant_id', 't.name as tenant'))
+                ->addSelect('s.slot', 's.operator', 's.phone', 's.approved', 's.available', 's.per_minute', 's.last_seen', 's.subscription')
+                ->when(! $t, fn ($q) => $q->addSelect('s.evidence', 's.shared', 's.pool')),
             'staff' => DB::table('users')->where('tenant_id', $t)->select('id', 'name', 'email', 'role', 'active'),
             'roles' => DB::table('roles')->where('tenant_id', $t),
             'attempts' => $scope('attempts')->select('id', 'message_id', 'state', 'segments', 'pilot', 'updated_at'),
-            'messages' => $scope('messages')->select('id', 'campaign_id', 'segments', 'encoding', 'status', 'pilot', 'updated_at'),
-            'campaigns' => $scope('campaigns')->select('id', 'name', 'scheduled_at', 'status', 'tenant_id'),
+            'messages' => DB::table('messages as m')->join('campaigns as c', 'c.id', 'm.campaign_id')
+                ->when($t, fn ($q) => $q->where('m.tenant_id', $t))
+                ->when($r->filled('send'), fn ($q) => $q->where('m.campaign_id', $r->integer('send')))
+                ->select('m.id as id', 'c.series_id as campaign_id', 'm.campaign_id as send_id', 'm.segments', 'm.encoding', 'm.status', 'm.pilot', 'm.updated_at')
+                ->when($r->filled('send') && $t && in_array('contacts', Access::abilities($u)),
+                    fn ($q) => $q->join('contacts as p', 'p.id', 'm.contact_id')->addSelect('p.name', 'p.phone')),
+            'campaigns' => $scope('campaign_series')->select('id', 'name')
+                ->when(! $t, fn ($q) => $q->addSelect('tenant_id'))
+                ->selectRaw('(select count(*) from campaigns where series_id=campaign_series.id) as messages')
+                ->addSelect('created_at'),
             default => $scope($page)
         };
 

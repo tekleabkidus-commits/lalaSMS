@@ -47,8 +47,10 @@ Route::middleware(['auth', 'throttle:180,1,console:'])->group(function () {
         'both:audit' => ['audit'],
         'both:billing' => ['billing', 'ledger'],
         'platform:tenants' => ['tenants'],
-        'platform:devices' => ['devices', 'sims', 'assignments'],
-        'both:reports' => ['messages', 'campaigns', 'receipts', 'attempts', 'segment_results'],
+        'both:devices' => ['devices', 'sims'],
+        'platform:devices' => ['assignments'],
+        'both:view_campaigns' => ['campaigns'],
+        'both:reports' => ['messages', 'receipts', 'attempts', 'segment_results'],
     ] as $key => $pages) {
         foreach ($pages as $page) {
             Route::get("console/$page", [Admin::class, 'index'])->defaults('page', $page)->middleware(Access::class.':'.str_replace(':', ',', $key));
@@ -61,9 +63,9 @@ Route::middleware(['auth', 'throttle:180,1,console:'])->group(function () {
 
 use App\Http\Controllers\Gateway;
 
+Route::post('console/devices', [Gateway::class, 'create'])->middleware(['auth', Access::class.':tenant,devices']);
+Route::post('console/devices/{id}', [Gateway::class, 'control'])->middleware(['auth', Access::class.':both,devices'])->whereNumber('id');
 Route::middleware(['auth', Access::class.':platform,devices'])->prefix('console')->group(function () {
-    Route::post('devices', [Gateway::class, 'create']);
-    Route::post('devices/{id}', [Gateway::class, 'control']);
     Route::post('assignments', [Gateway::class, 'assign']);
     Route::post('sims/{id}', [Gateway::class, 'policy'])->middleware(Access::class.':platform,billing');
 });
@@ -82,10 +84,13 @@ Route::middleware(['auth', Access::class.':tenant,contacts'])->prefix('console')
 Route::middleware(['auth', Access::class.':tenant,campaigns'])->prefix('console')->group(function () {
     Route::get('senders', [Campaigns::class, 'senders']);
     Route::post('preview', [Campaigns::class, 'preview']);
-    Route::post('campaigns', [Campaigns::class, 'submit']);
-    Route::post('campaigns/{id}', [Campaigns::class, 'change']);
+    Route::post('campaigns', [Campaigns::class, 'create']);
+    Route::post('campaigns/{series}/sends', [Campaigns::class, 'submit'])->whereNumber('series');
+    Route::post('sends/{id}', [Campaigns::class, 'change'])->whereNumber('id');
+    Route::post('campaigns/{id}', [Campaigns::class, 'change'])->whereNumber('id'); // Pre-series clients
     Route::post('messages/{id}/cancel', [Campaigns::class, 'cancel']);
 });
+Route::get('console/campaigns/{series}/sends', [Campaigns::class, 'sends'])->whereNumber('series')->middleware(['auth', Access::class.':both,view_campaigns']);
 use App\Domain\Messaging\MessageState;
 use App\Domain\Messaging\Simulation;
 use App\Jobs\Deliver;

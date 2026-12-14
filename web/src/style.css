@@ -6,7 +6,7 @@
   --line: #e3e8ef;
   --ink: #17273a;
   --muted: #627186;
-  --accent: #16283E;
+  --accent: #16283e;
   --wash: #dfeaf5;
   --focus: #4983bd;
   font:
@@ -62,12 +62,12 @@ button:disabled {
   cursor: default;
 }
 button.primary {
-  background: #16283E;
+  background: #16283e;
   color: white;
   padding: 11px 18px;
 }
 button.primary:hover {
-  background: #284E75;
+  background: #284e75;
 }
 button:focus-visible,
 input:focus,
@@ -129,7 +129,7 @@ th {
 .welcome {
   padding: 9%;
   background:
-    radial-gradient(ellipse at 80% 115%, #315475, transparent 62%), #16283E;
+    radial-gradient(ellipse at 80% 115%, #315475, transparent 62%), #16283e;
   color: white;
   display: flex;
   flex-direction: column;
@@ -573,4 +573,124 @@ pre,
 }
 .dark button.primary {
   background: #284e75;
+}
+.go-back,
+td .campaign-link {
+  width: fit-content;
+  text-align: left;
+  color: var(--accent);
+  font-weight: 650;
+  border: 0;
+  padding: 4px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.go-back:hover,
+.campaign-link:hover {
+  text-decoration: underline;
+}
+.context-note {
+  margin-top: -8px;
+}
+.compose-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 30px;
+}
+.composer fieldset {
+  min-width: 0;
+}
+.composer small {
+  font-weight: 400;
+}
+.composer textarea {
+  resize: vertical;
+}
+.composer [name="body"] {
+  min-height: 126px;
+}
+.audience,
+.compose-actions,
+.send-actions,
+.send-meta,
+.send-meta span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.audience {
+  margin-block: 7px 12px;
+  background: var(--page);
+  padding: 4px;
+  border-radius: 10px;
+}
+.audience button {
+  font-size: 13px;
+  flex: 1;
+  padding: 9px 5px;
+  color: var(--muted);
+}
+.audience [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--card);
+  box-shadow: 0 1px 4px #16283e1f;
+}
+.compose-actions,
+.send-actions,
+.send-meta {
+  flex-wrap: wrap;
+}
+.compose-actions,
+.send-actions {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+  justify-content: end;
+}
+.compose-actions small,
+.send-actions button:first-child:not(.primary) {
+  margin-right: auto;
+}
+.send-actions button:not(.primary) {
+  border: 1px solid var(--line);
+}
+.send-actions:empty {
+  display: none;
+}
+.sms-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 15px;
+  line-height: 1.65;
+  font-size: 16px;
+}
+.send-meta {
+  gap: 10px 24px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.send-meta span {
+  overflow-wrap: anywhere;
+}
+.campaign-send .pill.draft,
+.campaign-send .pill.scheduled {
+  background: var(--wash);
+  color: var(--accent);
+}
+@media (max-width: 980px) {
+  .compose-grid {
+    display: block;
+  }
+  .composer,
+  .campaign-send {
+    padding: 16px;
+  }
+  .compose-actions,
+  .send-actions {
+    gap: 10px;
+  }
+  .send-actions button {
+    padding: 9px;
+  }
 }

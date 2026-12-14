@@ -35,13 +35,7 @@ export const pages: Record<string, Page> = {
     "Add tenant",
     "name email password",
   ],
-  campaigns: [
-    "Campaigns",
-    Megaphone,
-    "reports",
-    "New campaign",
-    "name assignment_id phones? group_name? body scheduled_at?",
-  ],
+  campaigns: ["Campaigns", Megaphone, "reports", "New campaign", "name"],
   messages: ["Messages", MessagesSquare, "reports"],
   receipts: ["Delivery events", Activity, "reports"],
   attempts: ["Attempts", ListChecks, "reports"],
@@ -106,7 +100,10 @@ export function navigation(user: User) {
   return Object.keys(pages).filter(
     (k) =>
       (k !== "settings" || user.tenant_id !== null) &&
-      user.abilities.includes(pages[k][2]),
+      (user.tenant_id === null ||
+        !["pools", "releases", "assignments"].includes(k)) &&
+      (user.abilities.includes(pages[k][2]) ||
+        (k === "campaigns" && user.abilities.includes("campaigns"))),
   );
 }
 export type Dialog = {
@@ -115,18 +112,16 @@ export type Dialog = {
   fields?: string;
   fixed?: Record<string, unknown>;
   key: string;
+  preset?: Record<string, unknown>;
 };
 export const help: Record<string, string> = {
   email: "Account email",
   password: "At least 14 characters",
-  assignment_id: "ID from Sender numbers",
-  phones: "Registered numbers, separated by commas",
   group_name: "Contact group",
   body: "Use {{name}} to insert the recipient’s name",
   file: "CSV or XLSX columns in order — phone, name, group",
   price: "Minor units per segment",
   days: "1–90",
-  scheduled_at: "Local time. Leave empty to activate on approval.",
   source: "Document the consent or opt-out source",
   evidence: "Operator approval reference",
   confirmation:

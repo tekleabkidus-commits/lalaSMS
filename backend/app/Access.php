@@ -18,8 +18,8 @@ final class Access
         'auditor' => ['overview', 'audit', 'reports']];
 
     const TENANT = [
-        'owner' => ['overview', 'staff', 'contacts', 'campaigns', 'approve', 'billing', 'audit', 'reports', 'tokens'],
-        'administrator' => ['overview', 'staff', 'contacts', 'campaigns', 'approve', 'billing', 'audit', 'reports', 'tokens'],
+        'owner' => ['overview', 'staff', 'devices', 'contacts', 'campaigns', 'approve', 'billing', 'audit', 'reports', 'tokens'],
+        'administrator' => ['overview', 'staff', 'devices', 'contacts', 'campaigns', 'approve', 'billing', 'audit', 'reports', 'tokens'],
         'campaign_manager' => ['overview', 'contacts', 'campaigns', 'reports'],
         'finance' => ['overview', 'billing'],
         'support' => ['overview', 'reports'],
@@ -50,7 +50,11 @@ final class Access
         if ($u->tenant_id !== null) {
             abort_unless(DB::table('tenants')->where('id', $u->tenant_id)->where('active', true)->exists(), 403);
         }
-        abort_unless(in_array($permission, self::abilities($u), true), 403);
+        $abilities = self::abilities($u);
+        if ($permission === 'view_campaigns') {
+            $permission = $u->tenant_id && in_array('campaigns', $abilities, true) ? 'campaigns' : 'reports';
+        }
+        abort_unless(in_array($permission, $abilities, true), 403);
         if ($u->currentAccessToken() instanceof PersonalAccessToken) {
             abort_unless($u->tokenCan($permission), 403);
         }

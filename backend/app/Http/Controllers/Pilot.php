@@ -48,7 +48,7 @@ final class Pilot
 
     public function device(Request $request, string $action, Simulation $dispatcher)
     {
-        $device = DB::table('devices')->where('credential', hash('sha256', $request->bearerToken() ?? ''))->where('revoked', false)->value('id');
+        $device = Gateway::enabledDevices()->where('credential', hash('sha256', $request->bearerToken() ?? ''))->value('id');
         abort_unless($device, 401);
         if (in_array($action, ['reply', 'stop'], true)) {
             return $this->inbound($request, $device, $action);
@@ -123,7 +123,7 @@ final class Pilot
         $results = DB::table('replies as r')->join('attempts as a', 'a.id', 'r.attempt_id')
             ->join('messages as m', 'm.id', 'a.message_id')->join('contacts as c', 'c.id', 'm.contact_id')
             ->join('campaigns as p', 'p.id', 'm.campaign_id')->where('r.tenant_id', $t)
-            ->select('r.id', 'c.name', 'c.phone', 'r.body', 'r.status', 'p.assignment_id', 'm.campaign_id', 'r.created_at')
+            ->select('r.id', 'c.name', 'c.phone', 'r.body', 'r.status', 'p.assignment_id', 'p.series_id as campaign_id', 'r.created_at')
             ->orderByDesc('r.id')->paginate(50)->through(function ($r) {
                 $r->body = decrypt($r->body);
 
@@ -158,7 +158,7 @@ final class Pilot
                 || ! DB::table('consents')->where('contact_id', $contact->id)->latest('id')->value('granted'), 409);
             $key = 'retry:'.$id;
             abort_if(DB::table('campaigns')->where(['tenant_id' => $t, 'request_key' => $key])->exists(), 409);
-            $new = DB::table('campaigns')->insertGetId(['tenant_id' => $t, 'name' => 'Retry #'.$id, 'body' => $source->body,
+            $new = DB::table('campaigns')->insertGetId(['tenant_id' => $t, 'series_id' => $campaign->series_id, 'name' => 'Retry #'.$id, 'body' => $source->body,
                 'assignment_id' => $campaign->assignment_id, 'request_key' => $key, 'fingerprint' => hash('sha256', $key), 'scheduled_at' => now()]);
             DB::table('messages')->insert(['campaign_id' => $new, 'contact_id' => $source->contact_id, 'body' => $source->body,
                 'tenant_id' => $t, 'encoding' => $source->encoding, 'segments' => $source->segments, 'status' => 'draft']);

@@ -56,6 +56,49 @@ class MessagingTest extends TestCase
         return DB::table('messages')->where('campaign_id', $id)->value('id');
     }
 
+    public function test_named_campaign_has_independent_messages_and_tenant_scoped_history(): void
+    {
+        $this->consent();
+        $key = ['Idempotency-Key' => (string) Str::uuid()];
+        $name = ['name' => 'Visits'];
+        $campaign = $this->postJson('/console/campaigns', $name, $key)->assertOk()->json('id');
+        $this->postJson('/console/campaigns', $name, $key)->assertJsonPath('id', $campaign);
+        $this->postJson('/console/campaigns', ['name' => 'Different'], $key)->assertConflict();
+        $this->assertDatabaseCount('campaign_series', 1);
+        $this->assertDatabaseCount('campaigns', 0);
+        $this->assertDatabaseCount('messages', 0);
+
+        $path = "/console/campaigns/$campaign/sends";
+        $this->getJson($path)->assertOk()->assertJsonCount(0, 'data');
+        $first = ['assignment_id' => $this->assignment, 'body' => 'First {{name}}', 'phones' => ['0911111111']];
+        $a = $this->postJson($path, $first, $key)->assertOk()->json('id');
+        $this->postJson($path, $first, $key)->assertJsonPath('id', $a);
+        $this->postJson($path, ['body' => 'changed'] + $first, $key)->assertConflict();
+        $this->postJson($path, ['group_name' => 'Group'] + $first, $key)->assertUnprocessable();
+        DB::table('contacts')->where('id', $this->contact)->update(['group_name' => 'Group']);
+        $key = ['Idempotency-Key' => (string) Str::uuid()];
+        $second = ['assignment_id' => $this->assignment, 'body' => 'Follow up', 'group_name' => 'Group', 'scheduled_at' => now()->addDay()->toISOString()];
+        $b = $this->postJson($path, $second, $key)->assertOk()->json('id');
+        $this->postJson("/console/sends/$b", ['action' => 'approve'])->assertJsonPath('status', 'scheduled');
+        $this->postJson("/console/sends/$a", ['action' => 'cancel'])->assertJsonPath('status', 'cancelled');
+        $this->assertDatabaseHas('messages', ['campaign_id' => $a, 'body' => 'First Ada', 'status' => 'cancelled']);
+        $this->assertDatabaseHas('messages', ['campaign_id' => $b, 'body' => 'Follow up', 'status' => 'queued']);
+        $this->getJson('/console/campaigns')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.messages', 2);
+        $this->getJson('/console/overview')->assertOk()->assertJsonPath('campaigns', 1);
+        $this->getJson($path)->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.group_name', 'Group')->assertJsonPath('data.1.body', 'First {{name}}');
+        $this->getJson("/console/messages?send=$b")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.campaign_id', $campaign);
+        $this->getJson("/console/usage?campaign=$campaign")->assertOk()->assertJsonPath('data.0.total', 2);
+        $reader = User::factory()->create(['tenant_id' => $this->tenant, 'role' => 'analyst']);
+        $this->actingAs($reader)->getJson($path)->assertOk()->assertJsonMissingPath('data.0.body');
+        $this->postJson($path, $second, $key)->assertForbidden();
+        $other = DB::table('tenants')->insertGetId(['name' => 'Other']);
+        $this->actingAs(User::factory()->create(['tenant_id' => $other, 'role' => 'owner']));
+        $this->getJson($path)->assertNotFound();
+        $this->getJson('/console/campaigns')->assertJsonCount(0, 'data');
+        $this->postJson($path, $first, $key)->assertNotFound();
+        $this->postJson("/console/sends/$b", ['action' => 'cancel'])->assertNotFound();
+    }
+
     public function test_no_consent_and_late_suppression()
     {
         $id = $this->approve();

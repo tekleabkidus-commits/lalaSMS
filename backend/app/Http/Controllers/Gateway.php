@@ -11,12 +11,18 @@ class Gateway
 {
     public function create(Request $r)
     {
-        $name = $r->validate(['name' => 'required|string|max:100'])['name'];
+        $name = $r->validate(['name' => 'required|string|max:100', 'tenant_id' => 'missing'])['name'];
         $code = Str::random(32);
-        $id = DB::table('devices')->insertGetId(['name' => $name, 'activation' => hash('sha256', $code), 'expires_at' => now()->addMinutes(10)]);
+        $id = DB::table('devices')->insertGetId(['tenant_id' => $r->user()->tenant_id, 'name' => $name, 'activation' => hash('sha256', $code), 'expires_at' => now()->addMinutes(10)]);
         Access::audit('device.created', $id);
 
-        return compact('id', 'code');
+        return response()->json(compact('id', 'code'))->header('Cache-Control', 'no-store');
+    }
+
+    public static function enabledDevices()
+    {
+        return DB::table('devices')->where('revoked', false)->where(fn ($q) => $q
+            ->whereNull('tenant_id')->orWhereIn('tenant_id', DB::table('tenants')->select('id')->where('active', true)));
     }
 
     public function enroll(Request $r)
@@ -24,11 +30,11 @@ class Gateway
         $code = $r->validate(['code' => 'required|string|size:32'])['code'];
 
         return DB::transaction(function () use ($code) {
-            $device = DB::table('devices')->where('activation', hash('sha256', $code))->where('revoked', false)->where('expires_at', '>', now())->lockForUpdate()->first();
+            $device = self::enabledDevices()->where('activation', hash('sha256', $code))->where('expires_at', '>', now())->lockForUpdate()->first();
             abort_unless($device, 401);
             $key = Str::random(64);
             DB::table('devices')->where('id', $device->id)->update(['activation' => null, 'credential' => hash('sha256', $key)]);
-            Access::audit('device.enrolled', $device->id);
+            Access::audit('device.enrolled', $device->id, $device->tenant_id);
 
             return ['credential' => $key, 'name' => $device->name, 'live_sms' => false];
         });
@@ -37,7 +43,7 @@ class Gateway
     public function heartbeat(Request $r)
     {
         return DB::transaction(function () use ($r) {
-            $device = DB::table('devices')->where('credential', hash('sha256', $r->bearerToken() ?? ''))->where('revoked', false)->lockForUpdate()->first();
+            $device = self::enabledDevices()->where('credential', hash('sha256', $r->bearerToken() ?? ''))->lockForUpdate()->first();
             abort_unless($device, 401);
             $events = DB::table('receipts')->join('attempts', 'attempts.id', '=', 'receipts.attempt_id')
                 ->join('sims', 'sims.id', '=', 'attempts.sim_id')->where('sims.device_id', $device->id)->where('attempts.pilot', false);
@@ -53,7 +59,7 @@ class Gateway
             if ($r->is('api/gateway/rotate')) {
                 $key = Str::random(64);
                 $q->update(['credential' => hash('sha256', $key)]);
-                Access::audit('device.rotated', $device->id);
+                Access::audit('device.rotated', $device->id, $device->tenant_id);
 
                 return ['credential' => $key];
             }
@@ -85,8 +91,12 @@ class Gateway
     public function control(Request $r, int $id)
     {
         $action = $r->validate(['action' => 'required|in:pause,resume,revoke'])['action'];
-        abort_unless(DB::table('devices')->where('id', $id)->where('revoked', false)->update($action === 'revoke' ? ['revoked' => true, 'credential' => null, 'activation' => null, 'paused' => true] : ['paused' => $action === 'pause']), 404);
-        Access::audit('device.'.$action, $id);
+        $tenant = $r->user()->tenant_id;
+        $device = DB::table('devices')->where('id', $id)->where('revoked', false)
+            ->when($tenant !== null, fn ($q) => $q->where('tenant_id', $tenant));
+        $owner = $device->value('tenant_id');
+        abort_unless($device->update($action === 'revoke' ? ['revoked' => true, 'credential' => null, 'activation' => null, 'paused' => true] : ['paused' => $action === 'pause']), 404);
+        Access::audit('device.'.$action, $id, $owner);
 
         return ['ok' => true];
     }
@@ -99,10 +109,18 @@ class Gateway
         return DB::transaction(function () use ($d, $id) {
             $sim = DB::table('sims')->lockForUpdate()->find($id);
             abort_unless($sim, 404);
+            $device = DB::table('devices')->find($sim->device_id);
+            $tenant = $device->tenant_id;
+            abort_if($tenant !== null && ($d['shared'] || ! empty($d['pool'])), 422, 'A tenant device has dedicated SIMs.');
+            abort_if($d['per_minute'] > 0 && ($device->revoked || ! $sim->available), 409, 'Sync an active SIM before approval.');
             $count = DB::table('assignments')->where('sim_id', $id)->where('active', true)->count();
             abort_if((! $d['shared'] && $count > 1) || ($count && $sim->phone !== $d['phone']), 409);
             DB::table('sims')->where('id', $id)->update($d + ['approved' => $d['per_minute'] > 0]);
-            Access::audit('sim.policy', $id);
+            if ($tenant !== null && $d['per_minute'] > 0 && ! $count) {
+                DB::table('assignments')->insert(['sim_id' => $id, 'tenant_id' => $tenant]);
+                Access::audit('sim.assigned', $id, $tenant);
+            }
+            Access::audit('sim.policy', $id, $tenant);
 
             return ['ok' => true];
         });
@@ -115,6 +133,9 @@ class Gateway
         return DB::transaction(function () use ($d) {
             $sim = DB::table('sims')->lockForUpdate()->find($d['sim_id']);
             abort_unless($sim, 404);
+            $device = DB::table('devices')->find($sim->device_id);
+            abort_if($device->tenant_id !== null && $device->tenant_id !== (int) $d['tenant_id'], 409, 'This device belongs to another tenant.');
+            abort_if($d['active'] && $device->revoked, 409);
             $existing = DB::table('assignments')->where('sim_id', $sim->id)->where('active', true);
             if ($d['active']) {
                 abort_if(! $sim->approved || (! $sim->shared && $existing->exists()) || $existing->where('tenant_id', $d['tenant_id'])->exists(), 409);

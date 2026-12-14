@@ -14,7 +14,7 @@ curl -fsS -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $KEY" \
 curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/api/v1/campaigns/$CAMPAIGN"
 ```
 
-Submission returns the campaign ID. Approve through the tenant console. The campaign status response includes paginated message IDs. Use the individual message ID for cancellation. HTTP 401 means authentication failed, 403 means access denied, 404 means no scoped record, 409 means conflicting payload or transition, 422 means invalid input and 429 means throttled. Never change the idempotency key to resolve a timeout.
+Submission returns the existing API v1 campaign ID for a single send. In the dashboard, each standalone submission opens its own named campaign. Open that campaign and approve the corresponding message. A dashboard campaign can contain multiple independent sends. Each send retains its own API v1 campaign ID, labeled **Send id** on recipient rows. Use this ID for API v1 status requests. Use the dashboard campaign ID for aggregate usage reports. The campaign status response includes paginated message IDs. Use the individual message ID for cancellation. HTTP 401 means authentication failed, 403 means access denied, 404 means no scoped record, 409 means conflicting payload or transition, 422 means invalid input and 429 means throttled. Never change the idempotency key to resolve a timeout.
 
 ## Webhook receiver
 
