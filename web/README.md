@@ -1,5 +1,3 @@
-# Web
+# Web console
 
-Planned React/TypeScript superadmin and tenant backoffice. Frontend not yet scaffolded.
-
-Pages: tenants, devices, SIMs, campaigns, contacts, suppression lists, delivery reports, audit logs.
+Run `npm ci` then `npm run dev -- --host 127.0.0.1` alongside [the Laravel API](../README.md). Vite proxies same-origin requests to port 8100. Run `npm test`, `npm run build` and `npm run e2e`. Browser tests launch separate servers and require the isolated lala_browser database. Search and CSV export operate on the current page.

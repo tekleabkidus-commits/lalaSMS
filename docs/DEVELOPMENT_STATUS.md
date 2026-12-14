@@ -18,3 +18,9 @@ After 17a65c6 on PR #2, optional TOTP, revocation and HTTPS webhook outbox with 
 After b01eaec (GitHub backend, browser and Android jobs passed) added tenant usage filters, simulation invoices, health and notifications, device-specific journal synchronization and backup tools. 18 PHPUnit tests / 155 assertions passed on PostgreSQL including a 1,000-draft simulation. Vitest 2/2 and Android builds passed. Browser database encrypted and restored locally. Next finish deployment rehearsal and operator documentation. Pilot access, release signing and hosting remain unavailable.
 
 After 0f6cb26, added owner-only SIM policies, pool grouping, contact group and template shortcuts, tenant quiet hours, release notices and subscription-specific Android segment preview. PHPUnit 19 tests / 166 assertions, Vitest 2, Chromium 1 and JVM 1 passed. All APK variants built. Next verify the full clean build in staging and finish operator handover.
+
+## Current application checkpoint
+
+`a3295bca289e6ff6941b7f8602561e9c8bc5dbd8` on `feat/lalasms-core` in [PR #2](https://github.com/tekleabkidus-commits/lalaSMS/pull/2). The following documentation commit adds operator instructions and a smoke check. Use `git rev-parse HEAD` for the documentation tip.
+
+Local deployment rehearsal passed from a clean archive. See [results](TEST_RESULTS.md). No external deployment, live SMS permission, production key or physical pilot. Next implement durable device acknowledgement and run restart instrumentation as described in [handover](HANDOVER.md). [Remaining release gates](ROADMAP.md) are open.

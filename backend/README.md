@@ -1,5 +1,3 @@
-# Backend
+# Laravel API
 
-Planned Laravel multi-tenant API. Application not yet scaffolded.
-
-Initial implementation: tenant-scoped authentication and authorization tests; device enrollment; campaign/message schema; durable status-transition rules. Real SMS sending stays disabled until permission validation and controlled approved testing.
+See [local setup](../README.md), [authorization and deployment](../docs/SECURITY.md) and [versioned REST API](../docs/API.md). PostgreSQL 17 is required. Keep simulated ledger entries isolated from any production financial data.
