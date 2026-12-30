@@ -1,0 +1,21 @@
+name: Update libraries
+on:
+  push:
+    branches: [simple-multi-phone-sender]
+    paths: ['.github/workflows/deps.yml']
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'pdo_pgsql, mbstring, zip, xml, curl, pcntl, redis', coverage: none }
+      - run: |
+          cd backend
+          composer remove laravel/horizon laravel/sanctum --no-update --no-scripts
+          composer update --with-all-dependencies --no-scripts --no-install --no-interaction
+          composer audit --locked || true
+          echo "JSON $(base64 -w0 composer.json)"
+          echo "LOCK $(gzip -9c composer.lock | base64 -w0)"
