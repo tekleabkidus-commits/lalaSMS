@@ -104,5 +104,11 @@ adb shell am start -a android.intent.action.SENDTO -d smsto:+251911000777 $app >
 adb shell input keyevent KEYCODE_BACK; sleep 3; shot back
 size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*}; h=${size#*x}
 adb shell input tap $((w * 3 / 4)) $((h * 94 / 100)); sleep 4; shot inbox
+echo "== 7. Phone restarted: sending works again without opening the app"
+adb reboot; sleep 10; adb wait-for-device
+until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do sleep 3; done
+id=$(helper send 10 600 'After restart')
+wait_done "$id" 240
+[[ "$state" == '{"sent":10} done' ]]
 adb logcat -d -s AndroidRuntime:E | grep -A12 "Process: $app" && { echo "The app crashed"; exit 1; }
 echo "All phone checks passed"

@@ -183,6 +183,7 @@ private fun Setup() {
     var look by remember { mutableIntStateOf(0) }
     var refused by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { look++ }
+    LaunchedEffect(Unit) { while (true) { delay(3000); look++ } }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answer ->
         look++
         if (answer[android.Manifest.permission.SEND_SMS] == false) refused = true

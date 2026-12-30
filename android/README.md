@@ -1,3 +1,3 @@
-# Android monitor
+# Android app
 
-Follow [Android setup and release verification](../docs/ANDROID_SETUP.md). Debug, staging and unsigned release builds are simulation-only.
+Android 10 and newer. See [the main README](../README.md) and [installation](../docs/INSTALL.md). `bash e2e.sh` tests the real app on an emulator.

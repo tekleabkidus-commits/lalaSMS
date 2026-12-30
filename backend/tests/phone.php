@@ -5,6 +5,7 @@
 use App\Phones\Login;
 use App\Sending\Engine;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 require __DIR__.'/../vendor/autoload.php';
 (require __DIR__.'/../bootstrap/app.php')->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();

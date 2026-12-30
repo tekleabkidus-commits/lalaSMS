@@ -54,6 +54,8 @@ jobs:
         with:
           name: lalasms-unsigned
           path: android/app/build/outputs/apk/release/*.apk
+      - name: Unsigned app as text
+        run: echo "APK $(base64 -w0 app/build/outputs/apk/release/app-release-unsigned.apk)"
 
   # The real app on an emulated phone, sending through the real back office.
   phone:
