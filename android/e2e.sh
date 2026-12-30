@@ -37,6 +37,7 @@ read -r username password < <(helper seed)
 adb install -g android/app/build/outputs/apk/debug/app-debug.apk
 adb install -g android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell settings put system screen_off_timeout 1800000
+adb shell settings put global hide_error_dialogs 1 # A slow emulator complains about itself
 adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 6; shot connect
 adb shell am instrument -w -e server http://10.0.2.2:8100 -e username "$username" -e password "$password" $app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/unit.txt
 grep -q 'OK (3 tests)' /tmp/unit.txt
@@ -114,6 +115,7 @@ wait_done "$id" 240
 echo "== 8. The release build, signed in by typing on the screen. The first phone is gone, so this one must do all the work"
 adb uninstall $app.test >/dev/null; adb uninstall $app >/dev/null
 app=et.lalasms.trial
+sleep 30
 adb install -g android/app/build/outputs/apk/trial/app-trial.apk
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 6
