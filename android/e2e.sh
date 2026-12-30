@@ -42,6 +42,10 @@ wait_done() { # send, seconds
   for ((i = 0; i < $2; i += 3)); do
     state=$(helper counts "$1")
     [[ "$state" == *" done" ]] && { echo "Send $1 finished after ${i}s: $state"; return; }
+    sleep 3
+  done
+  echo "Send $1 not finished after $2s: $state"; return 1
+}
 
 if [[ "${1:-sending}" == sending ]]; then
 adb install -g android/app/build/outputs/apk/debug/app-debug.apk
