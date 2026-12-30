@@ -1,17 +1,21 @@
 name: Clients
-on: [pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [simple-multi-phone-sender]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   web:
     runs-on: ubuntu-latest
-    services:
+    services: &postgres
       postgres:
         image: postgres:17
         env: { POSTGRES_PASSWORD: test, POSTGRES_DB: lala_browser }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
+    env: &database
       DB_USERNAME: postgres
       DB_PASSWORD: test
     defaults:
@@ -23,18 +27,16 @@ jobs:
         with:
           node-version: 24
       - uses: shivammathur/setup-php@v2
-        with:
+        with: &php
           php-version: '8.4'
           extensions: pgsql, pdo_pgsql, zip
           coverage: none
       - run: cd ../backend && composer install -n && cp .env.example .env && php artisan key:generate
       - run: npm ci && npm audit --audit-level=high && npm test && npm run build
-      - name: Verify the Laravel Cloud dashboard matches the web build
-        run: |
-          for asset in dist/index.html dist/lala.svg dist/assets/*; do
-            cmp "$asset" "../backend/public/${asset#dist/}"
-          done
+      - name: Verify the back office served by Laravel matches the web build
+        run: diff -r dist ../backend/public | tee /dev/stderr | grep '^Only in dist\|differ$' && exit 1 || true
       - run: npx playwright install --with-deps chromium && npm run e2e
+
   android:
     runs-on: ubuntu-latest
     defaults:
@@ -47,21 +49,21 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:assembleStaging :app:lintStaging
-      - run: cd app/build/outputs/apk && sha256sum debug/*.apk release/*.apk > SHA256SUMS
+      - run: ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:lintRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: simulation-apks
-          path: |
-            android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/apk/SHA256SUMS
-  journal:
+          name: lalasms-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+
+  # The real app on an emulated phone, sending through the real back office.
+  phone:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: android
+    timeout-minutes: 40
+    services: *postgres
+    env:
+      DB_USERNAME: postgres
+      DB_PASSWORD: test
+      DB_DATABASE: lala_browser
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -69,43 +71,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Boot an isolated API 34 emulator and test SQLite recovery
-        run: |
-          set -euo pipefail
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          if [[ ! -w /dev/kvm ]]; then
-            sudo chown "$USER" /dev/kvm
-          fi
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
-          mkdir -p "$ANDROID_AVD_HOME"
-          image='system-images;android-34;default;x86_64'
-          sdkmanager --install "emulator" "platform-tools" "$image"
-          avdmanager create avd --name journal --package "$image" --device pixel_5 <<< no
-          adb start-server
-          log="$RUNNER_TEMP/emulator.log"
-          "$ANDROID_HOME/emulator/emulator" -avd journal -port 5554 -no-window -noaudio -no-snapshot -no-boot-anim -gpu auto -camera-back none -memory 2048 > "$log" 2>&1 &
-          pid=$!
-          trap 'adb -s emulator-5554 emu kill || true' EXIT
-          for attempt in {1..100}; do
-            if ! kill -0 "$pid" 2>/dev/null; then break; fi
-            if adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
-              ./gradlew :app:connectedDebugAndroidTest
-              python3 - <<'PY'
-          import glob, xml.etree.ElementTree as et
-          tests = [case for path in glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
-                   for case in et.parse(path).iter("testcase") if case.get("classname","").endswith("JournalTest") and not len(case.findall("skipped"))]
-          assert {"reopenAfterDispatch", "replayAfterLostAck"} <= {t.get("name") for t in tests}, "Journal tests missing"
-          print("::notice::Both journal instrumentation tests executed")
-          PY
-              exit 0
-            fi
-            sleep 3
-          done
-          tail -50 "$log" >> "$GITHUB_STEP_SUMMARY"
-          tail -15 "$log" | while IFS= read -r line; do echo "::error::$line"; done
-          exit 1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: journal-report
-          path: android/app/build/reports/androidTests/connected/
+      - uses: shivammathur/setup-php@v2
+        with: *php
+      - run: cd backend && composer install -n && cp .env.example .env && php artisan key:generate
+      - run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: bash android/e2e.sh

@@ -4,60 +4,32 @@ namespace App;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Laravel\Sanctum\PersonalAccessToken;
 
 final class Access
 {
-    const PLATFORM = [
-        'owner' => ['overview', 'staff', 'tenants', 'devices', 'billing', 'audit', 'reports', 'simulate'],
-        'super_admin' => ['overview', 'staff', 'tenants', 'devices', 'billing', 'audit', 'reports', 'simulate'],
-        'administrator' => ['overview', 'tenants', 'devices', 'reports'],
-        'operator' => ['overview', 'devices', 'simulate'],
-        'finance' => ['overview', 'billing'],
-        'support' => ['overview', 'reports'],
-        'auditor' => ['overview', 'audit', 'reports']];
-
-    const TENANT = [
-        'owner' => ['overview', 'staff', 'devices', 'contacts', 'campaigns', 'approve', 'billing', 'audit', 'reports', 'tokens'],
-        'administrator' => ['overview', 'staff', 'devices', 'contacts', 'campaigns', 'approve', 'billing', 'audit', 'reports', 'tokens'],
-        'campaign_manager' => ['overview', 'contacts', 'campaigns', 'reports'],
-        'finance' => ['overview', 'billing'],
-        'support' => ['overview', 'reports'],
-        'analyst' => ['overview', 'reports']];
-
-    public static function roles(?int $tenant): array
-    {
-        $roles = $tenant === null ? self::PLATFORM : self::TENANT;
-        foreach (DB::table('roles')->where('tenant_id', $tenant)->get() as $r) {
-            $roles[$r->name] = json_decode($r->abilities, true);
-        }
-
-        return $roles;
-    }
-
+    /**
+     * view: see sends and phones. send: also create sends and number groups.
+     * manage: also connect phones, change settings and add people.
+     */
     public static function abilities(User $u): array
     {
-        return self::roles($u->tenant_id)[$u->role] ?? [];
+        if ($u->tenant_id === null) {
+            return in_array($u->role, ['owner', 'super_admin', 'administrator'], true) ? ['tenants'] : [];
+        }
+
+        return match ($u->role) {
+            'owner', 'administrator' => ['view', 'send', 'manage'],
+            'sender', 'campaign_manager' => ['view', 'send'],
+            default => ['view'],
+        };
     }
 
-    public function handle($request, $next, string $area, string $permission = 'overview')
+    public function handle($request, $next, string $ability)
     {
         $u = $request->user();
         abort_unless($u && $u->active, 403);
-        if ($area !== 'both') {
-            abort_unless(($area === 'platform') === ($u->tenant_id === null), 403);
-        }
-        if ($u->tenant_id !== null) {
-            abort_unless(DB::table('tenants')->where('id', $u->tenant_id)->where('active', true)->exists(), 403);
-        }
-        $abilities = self::abilities($u);
-        if ($permission === 'view_campaigns') {
-            $permission = $u->tenant_id && in_array('campaigns', $abilities, true) ? 'campaigns' : 'reports';
-        }
-        abort_unless(in_array($permission, $abilities, true), 403);
-        if ($u->currentAccessToken() instanceof PersonalAccessToken) {
-            abort_unless($u->tokenCan($permission), 403);
-        }
+        abort_unless($u->tenant_id === null || DB::table('tenants')->where(['id' => $u->tenant_id, 'active' => true])->exists(), 403, 'This account is suspended.');
+        abort_unless($ability === 'any' || in_array($ability, self::abilities($u), true), 403, 'You do not have access to this.');
 
         return $next($request);
     }

@@ -14,6 +14,8 @@ class Security
     public function login(Request $r, Google2FA $totp)
     {
         $credentials = $r->validate(['email' => 'required|email', 'password' => 'required|string']);
+        // Phone keyboards like to capitalise the first letter of an email.
+        $credentials['email'] = User::whereRaw('lower(email)=?', [strtolower($credentials['email'])])->value('email') ?? $credentials['email'];
         $ok = Auth::attemptWhen($credentials + ['active' => true], function (User $user) use ($r, $totp) {
             if ($user->tenant_id && ! DB::table('tenants')->where('id', $user->tenant_id)->value('active')) {
                 return false;

@@ -11,9 +11,9 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, \Laravel\Sanctum\HasApiTokens, Notifiable;
+    use HasFactory, Notifiable;
 
-    protected $attributes = ['active' => true, 'role' => 'analyst'];
+    protected $attributes = ['active' => true, 'role' => 'viewer'];
 
     /**
      * The attributes that are mass assignable.

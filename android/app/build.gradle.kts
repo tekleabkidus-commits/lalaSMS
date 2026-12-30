@@ -11,14 +11,20 @@ android {
         applicationId = "et.lalasms"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 10
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "SERVER", "\"https://lalasms-production-adgzce.laravel.cloud\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
         debug { applicationIdSuffix = ".dev" }
-        create("staging") { initWith(getByName("debug")); applicationIdSuffix = ".staging" }
+        // Built unsigned. Sign it with the private LalaSMS key, which is never kept in this repository.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
 }
 dependencyLocking { lockAllConfigurations() }

@@ -1,15 +1,10 @@
 <?php
 
-use App\Domain\Messaging\MessageState;
-use App\Domain\Messaging\Simulation;
-use App\Jobs\Deliver;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Redis;
-use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
 Artisan::command('lala:check', function () {
@@ -27,7 +22,6 @@ Artisan::command('lala:check', function () {
 
             return $hits === 1;
         },
-        'Redis' => fn () => (bool) Redis::connection()->ping(),
     ];
     $failed = false;
     foreach ($checks as $label => $check) {
@@ -54,7 +48,7 @@ Artisan::command('lala:check', function () {
     }
 
     return $failed ? 1 : 0;
-})->purpose('Check the console and Redis connections without signing in or sending messages');
+})->purpose('Check the back office connections without signing in or sending messages');
 
 Artisan::command('lala:owner {email}', function () {
     $email = strtolower($this->argument('email'));
@@ -100,7 +94,6 @@ Artisan::command('lala:bootstrap-owner {--rotate-password : Replace only the mat
             $this->info('The supplied password is already in use. No accounts changed.');
         } else {
             $owner->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
-            $owner->tokens()->delete();
             DB::table('sessions')->where('user_id', $owner->id)->delete();
             DB::table('password_reset_tokens')->where('email', $owner->email)->delete();
             $this->info('Platform owner password rotated. Remove both LALA_BOOTSTRAP variables and the rotation command.');
@@ -109,17 +102,3 @@ Artisan::command('lala:bootstrap-owner {--rotate-password : Replace only the mat
         return 0;
     });
 })->purpose('Create the first platform owner from temporary deployment settings');
-
-Schedule::command('horizon:snapshot')->everyFiveMinutes();
-Schedule::call(function () {
-    DB::table('campaigns')->where('status', 'scheduled')->where('scheduled_at', '<=', now())->update(['status' => 'active']);
-    $service = app(Simulation::class);
-    foreach (DB::table('attempts')->where('state', 'dispatching')->where('updated_at', '<', now()->subMinutes(5))->pluck('id') as $id) {
-        $service->callback($id, MessageState::Unknown, true);
-    }
-})->name('reconcile')->everyMinute()->withoutOverlapping();
-Schedule::call(function () {
-    foreach (DB::table('deliveries')->whereNull('sent_at')->where('tries', '<', 6)->whereRaw('next_try <= CURRENT_TIMESTAMP')->orderBy('next_try')->limit(500)->pluck('id') as $id) {
-        Deliver::dispatch($id);
-    }
-})->name('delivery-outbox')->everyMinute()->withoutOverlapping();

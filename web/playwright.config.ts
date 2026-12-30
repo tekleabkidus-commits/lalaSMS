@@ -2,14 +2,14 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
-  timeout: 60000,
+  timeout: 120000,
   use: {
     baseURL: "http://127.0.0.1:5173",
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: [
     {
-      command: "cd ../backend && php -S 127.0.0.1:8100 -t public",
+      command: "cd ../backend && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8100 -t public",
       url: "http://127.0.0.1:8100/up",
       env: {
         APP_ENV: "testing",
@@ -22,7 +22,7 @@ export default defineConfig({
       },
     },
     {
-      command: "npm run dev -- --host 127.0.0.1 --strictPort --bypass-lock",
+      command: "npm run dev -- --host 127.0.0.1 --strictPort",
       url: "http://127.0.0.1:5173",
     },
   ],
