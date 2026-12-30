@@ -110,5 +110,37 @@ until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1
 id=$(helper send 10 600 'After restart')
 wait_done "$id" 240
 [[ "$state" == '{"sent":10} done' ]]
-adb logcat -d -s AndroidRuntime:E | grep -A12 "Process: $app" && { echo "The app crashed"; exit 1; }
+
+echo "== 8. The release build, signed in by typing on the screen. The first phone is gone, so this one must do all the work"
+adb uninstall $app.test >/dev/null; adb uninstall $app >/dev/null
+app=et.lalasms.trial
+adb install -g android/app/build/outputs/apk/trial/app-trial.apk
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
+adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 6
+tap() { # text on the screen
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+  adb shell input tap $(python3 - "$1" <<'PY'
+import re, sys
+x = open('/tmp/ui.xml', encoding='utf8').read()
+m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[1]), x)
+if not m: sys.exit('Not on screen: ' + sys.argv[1])
+a, b, c, d = map(int, m.groups()); print((a + c) // 2, (b + d) // 2)
+PY
+  ); sleep 2
+}
+tap "Use another server"
+tap "Server address"; adb shell input keyevent KEYCODE_MOVE_END
+for _ in $(seq 45); do echo "input keyevent 67"; done | adb shell
+adb shell input text "http://10.0.2.2:8100"; adb shell input keyevent KEYCODE_BACK; sleep 1
+tap "Username"; adb shell input text "$username"; adb shell input keyevent KEYCODE_BACK; sleep 1
+tap "Password"; adb shell input text "$password"; adb shell input keyevent KEYCODE_BACK; sleep 1
+shot typed
+tap "Connect"; sleep 8; shot release
+adb shell cmd role add-role-holder android.app.role.SMS $app
+sleep 55
+id=$(helper send 25 700 'Release')
+wait_done "$id" 200
+[[ "$state" == '{"sent":25} done' ]]
+sleep 4; shot done
+adb logcat -d -s AndroidRuntime:E | grep -A12 "Process: et.lalasms" && { echo "The app crashed"; exit 1; }
 echo "All phone checks passed"

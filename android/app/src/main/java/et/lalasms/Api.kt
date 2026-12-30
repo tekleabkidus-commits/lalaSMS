@@ -50,7 +50,7 @@ class Api(private val context: Context) {
 
     private fun post(host: String, path: String, data: JSONObject, token: String?): JSONObject {
         val url = URL("$host/api/phone/$path")
-        if (url.protocol != "https" && !BuildConfig.DEBUG) throw IOException("The server address must start with https://")
+        if (url.protocol != "https" && !BuildConfig.TEST_SERVER) throw IOException("The server address must start with https://")
         val c = url.openConnection() as HttpURLConnection
         try {
             c.instanceFollowRedirects = false

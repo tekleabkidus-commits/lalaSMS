@@ -4,11 +4,12 @@
 
 use App\Phones\Login;
 use App\Sending\Engine;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 require __DIR__.'/../vendor/autoload.php';
-(require __DIR__.'/../bootstrap/app.php')->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+(require __DIR__.'/../bootstrap/app.php')->make(Kernel::class)->bootstrap();
 if (! in_array(DB::getDatabaseName(), ['lala_browser', 'lala_test'], true)) {
     exit("Refusing to run outside the test database\n");
 }

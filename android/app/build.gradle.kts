@@ -18,12 +18,21 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
-        debug { applicationIdSuffix = ".dev" }
+        debug { applicationIdSuffix = ".dev"; buildConfigField("boolean", "TEST_SERVER", "true") }
         // Built unsigned. Sign it with the private LalaSMS key, which is never kept in this repository.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            buildConfigField("boolean", "TEST_SERVER", "false")
+        }
+        // The release app exactly as phones get it, except that it may also talk to the emulator's test server.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".trial"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "TEST_SERVER", "true")
         }
     }
 }

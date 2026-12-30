@@ -5,8 +5,11 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Phones\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Tests\FakePhone;
 use Tests\TestCase;
 
@@ -135,7 +138,7 @@ class SendingTest extends TestCase
         $this->assertSame(['sent' => 80], $this->counts($id));
         $this->assertCount(80, array_unique($good->sent));
         $sim = collect($this->getJson('/console/phones')->json('phones'))->firstWhere('name', 'Phone bad')['sims'][0];
-                $this->assertStringContainsString('balance', $sim['note']);
+        $this->assertStringContainsString('balance', $sim['note']);
         $this->assertLessThan(40, DB::table('texts')->where('tries', '>', 0)->count(), 'The bad SIM must be cut off quickly');
     }
 
@@ -329,17 +332,17 @@ class SendingTest extends TestCase
         $this->actingAs($this->owner);
         $this->postJson('/console/numbers/check', ['numbers' => "0911 22 33 44\n911223344, +251711223344;251922334455 0933445566\nhello\n12345"])
             ->assertJson(['valid' => 4, 'duplicates' => 1, 'invalid' => 2, 'ethio' => 3, 'safaricom' => 1, 'examples' => ['hello', '12345']]);
-        $csv = \Illuminate\Http\UploadedFile::fake()->createWithContent('list.csv', "name,phone\nAbebe,0911000001\nSara,0711000002\nBad,99\n");
+        $csv = UploadedFile::fake()->createWithContent('list.csv', "name,phone\nAbebe,0911000001\nSara,0711000002\nBad,99\n");
         $this->post('/console/groups', ['name' => 'Players', 'file' => $csv], ['Accept' => 'application/json'])->assertOk()->assertJson(['added' => 2, 'invalid' => 1]);
         $path = tempnam(sys_get_temp_dir(), 'x').'.xlsx';
-        $w = new \OpenSpout\Writer\XLSX\Writer;
+        $w = new Writer;
         $w->openToFile($path);
-        $w->addRow(\OpenSpout\Common\Entity\Row::fromValues(['Number']));
-        $w->addRow(\OpenSpout\Common\Entity\Row::fromValues([911000003]));
-        $w->addRow(\OpenSpout\Common\Entity\Row::fromValues(['0711000002']));
+        $w->addRow(Row::fromValues(['Number']));
+        $w->addRow(Row::fromValues([911000003]));
+        $w->addRow(Row::fromValues(['0711000002']));
         $w->close();
         $id = $this->getJson('/console/groups')->json('groups.0.id');
-        $this->post("/console/groups/$id", ['action' => 'add', 'file' => new \Illuminate\Http\UploadedFile($path, 'list.xlsx', null, null, true)], ['Accept' => 'application/json'])->assertOk()->assertJson(['added' => 1, 'valid' => 2]);
+        $this->post("/console/groups/$id", ['action' => 'add', 'file' => new UploadedFile($path, 'list.xlsx', null, null, true)], ['Accept' => 'application/json'])->assertOk()->assertJson(['added' => 1, 'valid' => 2]);
         $this->getJson("/console/groups/$id?find=0911000003")->assertJsonCount(1, 'data')->assertJsonPath('data.0.phone', '+251911000003');
         $this->postJson('/console/groups', ['name' => 'Players', 'numbers' => '0911000009'])->assertUnprocessable();
         $this->postJson('/console/groups', ['name' => 'Empty', 'numbers' => 'none'])->assertUnprocessable();

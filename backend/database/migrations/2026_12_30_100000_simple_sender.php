@@ -1,5 +1,6 @@
 <?php
 
+use App\Phones\Login;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -68,7 +69,7 @@ INSERT INTO group_numbers(group_id,phone)
   AND g.name=coalesce(nullif(trim(c.group_name),''),'Earlier contacts') ON CONFLICT DO NOTHING;
 SQL);
         foreach (DB::table('tenants')->get() as $tenant) {
-            DB::table('tenants')->where('id', $tenant->id)->update(App\Phones\Login::fresh($tenant->name));
+            DB::table('tenants')->where('id', $tenant->id)->update(Login::fresh($tenant->name));
         }
     }
 

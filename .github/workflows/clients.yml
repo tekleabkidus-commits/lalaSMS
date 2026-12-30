@@ -76,5 +76,5 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with: *php
       - run: cd backend && composer install -n && cp .env.example .env && php artisan key:generate
-      - run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleTrial
       - run: bash android/e2e.sh
