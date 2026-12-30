@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs the real app on an Android emulator against a local LalaSMS server.
+# e2e.sh sending: everything that can go wrong while sending. e2e.sh release: the app exactly as phones get it.
 # The emulator's modem accepts SMS without sending anything to a real person.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,24 +35,22 @@ sleep 15
 (cd backend && exec env PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:8100 -t public > /tmp/server.log 2>&1) &
 read -r username password < <(helper seed)
 
-adb install -g android/app/build/outputs/apk/debug/app-debug.apk
-adb install -g android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell settings put system screen_off_timeout 1800000
 adb shell settings put global hide_error_dialogs 1 # A slow emulator complains about itself
-adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 6; shot connect
-adb shell am instrument -w -e server http://10.0.2.2:8100 -e username "$username" -e password "$password" $app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/unit.txt
-grep -q 'OK (3 tests)' /tmp/unit.txt
-adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 8; shot setup
-helper show
 
 wait_done() { # send, seconds
   for ((i = 0; i < $2; i += 3)); do
     state=$(helper counts "$1")
     [[ "$state" == *" done" ]] && { echo "Send $1 finished after ${i}s: $state"; return; }
-    sleep 3
-  done
-  echo "Send $1 not finished after $2s: $state"; return 1
-}
+
+if [[ "${1:-sending}" == sending ]]; then
+adb install -g android/app/build/outputs/apk/debug/app-debug.apk
+adb install -g android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 6; shot connect
+adb shell am instrument -w -e server http://10.0.2.2:8100 -e username "$username" -e password "$password" $app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/unit.txt
+grep -q 'OK (3 tests)' /tmp/unit.txt
+adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 8; shot setup
+helper show
 
 echo "== 1. Not the default SMS app: must stay under Android's limit, with no failures"
 id=$(helper send 35 100 'Hello from the test')
@@ -111,11 +110,9 @@ until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1
 id=$(helper send 10 600 'After restart')
 wait_done "$id" 240
 [[ "$state" == '{"sent":10} done' ]]
-
-echo "== 8. The release build, signed in by typing on the screen. The first phone is gone, so this one must do all the work"
-adb uninstall $app.test >/dev/null; adb uninstall $app >/dev/null
+else
+echo "== 8. The release build, signed in by typing on the screen."
 app=et.lalasms.trial
-sleep 30
 adb install -g android/app/build/outputs/apk/trial/app-trial.apk
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 adb shell am start -W -n $app/et.lalasms.MainActivity >/dev/null; sleep 6
@@ -139,10 +136,11 @@ tap "Password"; adb shell input text "$password"; adb shell input keyevent KEYCO
 shot typed
 tap "Connect"; sleep 8; shot release
 adb shell cmd role add-role-holder android.app.role.SMS $app
-sleep 55
+sleep 10
 id=$(helper send 25 700 'Release')
 wait_done "$id" 200
 [[ "$state" == '{"sent":25} done' ]]
 sleep 4; shot done
+fi
 adb logcat -d -s AndroidRuntime:E | grep -A12 "Process: et.lalasms" && { echo "The app crashed"; exit 1; }
 echo "All phone checks passed"

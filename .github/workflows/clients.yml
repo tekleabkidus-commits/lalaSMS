@@ -61,6 +61,10 @@ jobs:
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [sending, release]
     services: *postgres
     env:
       DB_USERNAME: postgres
@@ -77,4 +81,4 @@ jobs:
         with: *php
       - run: cd backend && composer install -n && cp .env.example .env && php artisan key:generate
       - run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleTrial
-      - run: bash android/e2e.sh
+      - run: bash android/e2e.sh ${{ matrix.part }}
