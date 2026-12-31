@@ -110,16 +110,16 @@ test("a tenant connects phones and sends to everyone", async ({
   });
   const signIn = async (email: string, password: string) => {
     if (!(await page.getByLabel("Email").isVisible()))
-      await page.getByRole("link", { name: "Sign in", exact: true }).click();
+      await page.getByRole("link", { name: "Login", exact: true }).click();
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByRole("button", { name: "Login", exact: true }).click();
   };
 
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Download app" })).toBeVisible();
   await shot(page, "00-front");
-  await page.getByRole("button", { name: "Watch", exact: true }).click();
+  await page.getByRole("button", { name: "How-to video" }).click();
   await expect(page.locator("video")).toBeVisible();
   await expect
     .poll(() =>

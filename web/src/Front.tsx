@@ -69,6 +69,7 @@ export function Front({ hash, done }: { hash: string; done: () => void }) {
   return <Welcome />;
 }
 
+/** The home page: every way in is a button. */
 function Welcome() {
   const [watch, open] = useState(false);
   return (
@@ -78,14 +79,10 @@ function Welcome() {
         {app}
       </header>
       <main>
-        <h1>Send SMS to everyone, through your own phones</h1>
-        <p>
-          Connect as many Android phones and SIM cards as you have. Write one
-          message, and they all send it together.
-        </p>
+        <h1>Send SMS from your own phones</h1>
         <div className="pair">
           <a className="btn main" href="#/login">
-            Sign in
+            Login
           </a>
           <a className="btn" href="#/register">
             Register
@@ -93,35 +90,12 @@ function Welcome() {
         </div>
       </main>
       <footer>
-        <div>
-          <h2>How to install the app</h2>
-          <p>
-            Every tap from download to ready, with what to do when Play Protect
-            or Android stops you. 2 minutes, in English and Amharic.
-          </p>
-          <div className="row">
-            <button className="btn lime" onClick={() => open(true)}>
-              <Play size={17} /> Watch
-            </button>
-            <a
-              className="btn"
-              href={VIDEO}
-              download="LalaSMS how to install.mp4"
-            >
-              <Download size={17} /> Download video
-            </a>
-          </div>
-        </div>
-        <button
-          className="poster"
-          aria-label="Watch the how-to video"
-          onClick={() => open(true)}
-        >
-          <img src="/how-to-install.jpg" alt="" width={360} height={640} />
-          <span>
-            <Play size={26} aria-hidden />
-          </span>
+        <button className="btn lime" onClick={() => open(true)}>
+          <Play size={20} /> How-to video
         </button>
+        <a className="btn" href={VIDEO} download="LalaSMS how to install.mp4">
+          <Download size={17} /> Download video
+        </a>
       </footer>
       {watch && <Video close={() => open(false)} />}
     </div>
@@ -163,7 +137,7 @@ function Enter({
         </Form>
       ) : (
         <>
-          <h1>Sign in</h1>
+          <h1>Login</h1>
           <SignIn done={done} />
           <button className="link" onClick={() => set("forgot")}>
             Forgot password?
@@ -173,7 +147,7 @@ function Enter({
       <footer>
         {register || token || mode !== "in" ? (
           <a href="#/login" onClick={() => set("in")}>
-            Sign in
+            Login
           </a>
         ) : (
           <a href="#/register">Register</a>
@@ -188,7 +162,7 @@ function Enter({
 function SignIn({ done }: { done: () => void }) {
   return (
     <Form
-      action="Sign in"
+      action="Login"
       submit={async (d) => {
         try {
           await request("/login", d);
