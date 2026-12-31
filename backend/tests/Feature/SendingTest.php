@@ -304,7 +304,7 @@ class SendingTest extends TestCase
         $this->assertSame(1, DB::table('devices')->count(), 'Reconnecting keeps the same phone');
         $this->withToken($first)->postJson('/api/phone/stop', ['phone' => '0911223344'])->assertUnauthorized();
         $new = $this->actingAs($this->owner)->postJson('/console/phone-login')->assertOk()->json('password');
-        $p->sync()->assertOk();
+        $this->assertSame(json_decode(file_get_contents(public_path('lalasms.json')))->code, $p->sync()->assertOk()->json('latest'), 'The phone hears about the newest app');
         $q = new FakePhone($this, 'b', [1 => 'ethio']);
         $q->connect($login['username'], $login['password'])->assertUnauthorized();
         $q->connect($login['username'], $new)->assertOk();

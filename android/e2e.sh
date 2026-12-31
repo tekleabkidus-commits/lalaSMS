@@ -145,6 +145,10 @@ id=$(helper send 25 700 'Release')
 wait_done "$id" 200
 [[ "$state" == '{"sent":25} done' ]]
 sleep 4; shot done
+echo "== 9. A newer app on the server: the phone offers the update"
+printf '{"code":999}' > backend/public/lalasms.json
+sleep 25; adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml; grep -q "Download update" /tmp/ui.xml
+shot update
 fi
 adb logcat -d -s AndroidRuntime:E | grep -A12 "Process: et.lalasms" && { echo "The app crashed"; exit 1; }
 echo "All phone checks passed"

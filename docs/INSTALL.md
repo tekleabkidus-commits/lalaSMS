@@ -14,12 +14,8 @@ Back up the database before updating from the first version. The update adds tab
 
 ## Phone app
 
-`cd android && ./gradlew :app:assembleRelease` makes an unsigned APK. Sign it with the private LalaSMS key and save it as `backend/public/lalasms.apk`, which is what `/app` downloads:
+Raise `versionCode` and `versionName` in `android/app/build.gradle.kts` and push to `main`. The **Release the phone app** job builds the app, signs it and saves it as `backend/public/lalasms.apk`, which is what `/app` downloads. Phones with an older version then show **Download update**.
 
-```sh
-apksigner sign --ks lalasms.jks --out ../backend/public/lalasms.apk app/build/outputs/apk/release/app-release-unsigned.apk
-```
-
-Never commit the key. Android only accepts an update signed with the same key, so without it every phone would have to remove and reinstall the app. Raise `versionCode` for each release.
+The job needs one GitHub secret, `LALASMS_STAMP`: the key's password, a colon, and `lalasms.jks` as base64. Run the job by hand to check that the secret is right. GitHub never shows a saved secret again, so keep a backup of the key and its password. Android only accepts an update signed with the same key. Never commit the key.
 
 On each phone the app asks for three things: default SMS app, permissions, and running in the background. On Android 13 and newer, apps installed from a file may first need **App info → three dots → Allow restricted settings**.

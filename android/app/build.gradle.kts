@@ -11,15 +11,15 @@ android {
         applicationId = "et.lalasms"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.0"
+        versionCode = 11
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVER", "\"https://lalasms-production-adgzce.laravel.cloud\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
         debug { applicationIdSuffix = ".dev"; buildConfigField("boolean", "TEST_SERVER", "true") }
-        // Built unsigned. Sign it with the private LalaSMS key, which is never kept in this repository.
+        // Built unsigned. release.yml signs it with the private LalaSMS key, which is only in GitHub's secrets.
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -222,6 +222,22 @@ private fun Setup() {
     }
 }
 
+/** Appears once the server has a newer app than this one. Android puts it over the old one and keeps everything. */
+@Composable
+private fun Update(status: Status, api: Api) {
+    val context = LocalContext.current
+    val newer = remember(status) { context.prefs().getInt("latest", 0) > BuildConfig.VERSION_CODE }
+    if (!newer) return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("A new version is ready", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Download it, open the file and tap Update. This phone stays connected.")
+        Button(
+            { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${api.server}/app"))) }.onFailure { context.say("Open ${api.server}/app in a browser.") } },
+            Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp),
+        ) { Text("Download update") }
+    }
+}
+
 @Composable
 private fun Sending(status: Status, api: Api, left: () -> Unit) {
     val context = LocalContext.current
@@ -249,6 +265,7 @@ private fun Sending(status: Status, api: Api, left: () -> Unit) {
             ) { Text(if (local) "Continue sending" else "Pause this phone") }
         }
         Setup()
+        Update(status, api)
         status.sims.forEach { sim ->
             val network = when { sim.mccmnc.startsWith("63601") -> Color(0xFF2F8F4E); sim.mccmnc.startsWith("63602") -> Color(0xFFC8372D); else -> Color(0xFF53657A) }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(CutCornerShape(topEnd = 24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {

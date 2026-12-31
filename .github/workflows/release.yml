@@ -1,0 +1,72 @@
+name: Release the phone app
+# Raise versionCode in android/app/build.gradle.kts and push to main: this builds the app, signs it and publishes it at /app.
+# With no new version it only checks that the signing key in the LALASMS_STAMP secret is the right one.
+on:
+  push:
+    branches: [main]
+    paths: ['android/app/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SIGNER: 767790f36e4fd602db0855abb5e9eb0a82a5540ed4457e33eb4b36ce696f419c
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the signing key
+        env:
+          STAMP: ${{ secrets.LALASMS_STAMP }}
+        run: |
+          [ -n "$STAMP" ] || { echo "::error::The secret LALASMS_STAMP is missing. Add it under Settings, Secrets and variables, Actions."; exit 1; }
+          STAMP=$(printf %s "$STAMP" | tr -d '[:space:]')
+          export PASS="${STAMP%%:*}"
+          echo "::add-mask::$PASS"
+          umask 077
+          printf %s "${STAMP#*:}" | base64 -d > "$RUNNER_TEMP/lalasms.jks"
+          keytool -exportcert -keystore "$RUNNER_TEMP/lalasms.jks" -alias lalasms -storepass:env PASS | sha256sum | grep -q "^$SIGNER" || { echo "::error::This is not the LalaSMS key."; exit 1; }
+          echo "The LalaSMS key is in place."
+      - name: Look for a new version
+        id: version
+        run: |
+          code=$(grep -oP 'versionCode = \K\d+' android/app/build.gradle.kts)
+          name=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
+          live=$(jq .code backend/public/lalasms.json)
+          echo "Live: $live, in the code: $code ($name)"
+          { echo "code=$code"; echo "name=$name"; echo "new=$([ "$code" -gt "$live" ] && echo yes || echo no)"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.new == 'yes'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and test
+        if: steps.version.outputs.new == 'yes'
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:lintRelease
+      - name: Sign and publish
+        if: steps.version.outputs.new == 'yes'
+        env:
+          STAMP: ${{ secrets.LALASMS_STAMP }}
+          CODE: ${{ steps.version.outputs.code }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          STAMP=$(printf %s "$STAMP" | tr -d '[:space:]')
+          export PASS="${STAMP%%:*}"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/lalasms.jks" --ks-key-alias lalasms --ks-pass env:PASS --out backend/public/lalasms.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/apksigner" verify --print-certs backend/public/lalasms.apk | grep "SHA-256 digest: $SIGNER"
+          "$tools/aapt2" dump badging backend/public/lalasms.apk | grep "versionCode='$CODE'"
+          printf '{"code":%s,"name":"%s"}\n' "$CODE" "$NAME" > backend/public/lalasms.json
+          rm -f backend/public/lalasms.apk.idsig
+          git config user.name "LalaSMS release"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/public/lalasms.apk backend/public/lalasms.json
+          git commit -m "Publish phone app $NAME"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/lalasms.jks"

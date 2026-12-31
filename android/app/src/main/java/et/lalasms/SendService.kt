@@ -191,7 +191,9 @@ class SendService : Service() {
             val j = work.getJSONObject(i)
             jobs.add(Job(j.getLong("id"), j.getString("lease"), j.getInt("sub"), j.getString("to"), bodies.getString(j.getString("send")), now))
         }
-        prefs().edit().putString("account", answer.getString("account")).putString("name", answer.getString("name")).apply()
+        val latest = answer.optInt("latest")
+        if (latest > BuildConfig.VERSION_CODE && prefs().getInt("latest", 0) != latest) warn("A new version of LalaSMS is ready. Open the app to update.")
+        prefs().edit().putInt("latest", latest).putString("account", answer.getString("account")).putString("name", answer.getString("name")).apply()
         sims.forEach { sim -> if (lanes[sim.sub]?.isActive != true) lanes[sim.sub] = scope.launch { lane(sim.sub) } }
         // Results waiting beyond one page, or work just handed back: go again right away.
         return if (done.size == 200) 0 else answer.getInt("wait")

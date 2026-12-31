@@ -66,7 +66,13 @@ class PhoneApi
         $this->health($device, $d);
 
         return response()->json($engine->sync($device, $d) + ['name' => $device->name, 'account' => $device->account,
-            'paused' => (bool) $device->paused])->header('Cache-Control', 'no-store');
+            'paused' => (bool) $device->paused, 'latest' => $this->latest()])->header('Cache-Control', 'no-store');
+    }
+
+    /** The number of the newest phone app, written next to the app file by the release job. */
+    private function latest(): int
+    {
+        return (int) (json_decode((string) @file_get_contents(public_path('lalasms.json')))->code ?? 0);
     }
 
     private function health(object $device, array $d): void
