@@ -1,0 +1,24 @@
+name: Film
+on: { push: { branches: [simple-multi-phone-sender], paths: [android/film.sh] } }
+permissions: { contents: read }
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: lala_browser }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env: { DB_USERNAME: postgres, DB_PASSWORD: test, DB_DATABASE: lala_browser }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'pgsql, pdo_pgsql, zip', coverage: none }
+      - run: cd backend && composer install -n && cp .env.example .env && php artisan key:generate
+      - run: cd android && ./gradlew :app:assembleTrial
+      - run: bash android/film.sh
