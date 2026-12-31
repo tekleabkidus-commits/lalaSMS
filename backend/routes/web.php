@@ -16,11 +16,14 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
-Route::get('/', fn () => is_file(public_path('index.html')) ? response()->file(public_path('index.html')) : response()->json(['service' => 'LalaSMS']));
+// Sent from here and not as a plain file: the host dates every file 1980 and browsers would then keep an old page for years.
+Route::get('/', fn () => is_file(public_path('console.html'))
+    ? response(file_get_contents(public_path('console.html')))->header('Cache-Control', 'no-store')
+    : response()->json(['service' => 'LalaSMS']));
 Route::get('csrf', fn () => ['token' => csrf_token()]);
 // The Android app, for opening on the phone itself.
 Route::get('app', fn () => is_file(public_path('lalasms.apk'))
-    ? response()->download(public_path('lalasms.apk'), 'LalaSMS.apk', ['Content-Type' => 'application/vnd.android.package-archive'])
+    ? response()->download(public_path('lalasms.apk'), 'LalaSMS.apk', ['Content-Type' => 'application/vnd.android.package-archive', 'Cache-Control' => 'no-store'])
     : abort(404, 'The app file is not on this server yet.'));
 Route::get('ready', function () {
     $database = rescue(fn () => (bool) DB::selectOne('select 1 as value')->value, false, report: false);

@@ -48,4 +48,15 @@ class AccountTest extends TestCase
         $this->assertNotNull(DB::table('tenants')->value('phone_username'));
         $this->assertSame(2, DB::table('contacts')->count());
     }
+
+    public function test_browsers_never_keep_an_old_page_or_app(): void
+    {
+        // A plain index.html would be served by the web server itself, without these headers.
+        $this->assertFileDoesNotExist(public_path('index.html'));
+        $page = $this->get('/', ['If-Modified-Since' => 'Tue, 01 Jan 1980 00:00:01 GMT'])->assertOk()->assertSee('<div id="root">', false);
+        foreach ([$page, $this->get('/app')->assertOk()] as $r) {
+            $this->assertStringContainsString('no-store', $r->headers->get('Cache-Control'));
+        }
+        $this->assertNull($page->headers->get('Last-Modified'));
+    }
 }
