@@ -9,6 +9,7 @@
 /android/*/build/
 /android/local.properties
 *.apk
+!backend/public/lalasms.apk
 !/Applications of Android/LalaSMS-0.3.0.apk
 *.aab
 .env
