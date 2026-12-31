@@ -2,7 +2,10 @@
 
 use App\Access;
 use App\Http\Controllers\Groups;
+use App\Http\Controllers\Owner;
 use App\Http\Controllers\Phones;
+use App\Http\Controllers\Register;
+use App\Http\Controllers\Reports;
 use App\Http\Controllers\Security;
 use App\Http\Controllers\Sends;
 use App\Http\Controllers\Team;
@@ -26,6 +29,7 @@ Route::get('ready', function () {
 })->middleware('throttle:120,1,readiness:');
 
 Route::post('login', [Security::class, 'login'])->middleware('throttle:6,1,login:');
+Route::post('register', [Register::class, 'create'])->middleware('throttle:10,1,register:');
 Route::post('logout', function (Request $r) {
     Auth::logout();
     $r->session()->invalidate();
@@ -55,10 +59,13 @@ Route::prefix('console')->middleware(['auth', 'throttle:300,1,console:'])->group
         Route::post('password', [Team::class, 'password'])->middleware('throttle:10,1,password:');
     });
 
+    // Back from a tenant's account to the platform owner's own.
+    Route::post('leave', [Owner::class, 'leave']);
+
     Route::middleware(Access::class.':view')->group(function () {
         Route::get('home', [Sends::class, 'home']);
         Route::get('phones', [Phones::class, 'index']);
-        Route::get('sends', [Sends::class, 'index']);
+        Route::get('reports', Reports::class);
         Route::get('sends/{id}', [Sends::class, 'show']);
         Route::get('sends/{id}/numbers', [Sends::class, 'numbers']);
         Route::get('sends/{id}/export', [Sends::class, 'export']);
@@ -68,12 +75,16 @@ Route::prefix('console')->middleware(['auth', 'throttle:300,1,console:'])->group
         Route::post('sends', [Sends::class, 'create']);
         Route::post('sends/{id}', [Sends::class, 'change']);
         Route::post('measure', [Sends::class, 'measure']);
-        Route::get('saved', [Team::class, 'saved']);
         Route::post('saved', [Team::class, 'save']);
         Route::post('saved/{id}', [Team::class, 'forget']);
+    });
+
+    Route::middleware(Access::class.':lists')->group(function () {
+        Route::get('saved', [Team::class, 'saved']);
         Route::get('groups', [Groups::class, 'index']);
         Route::post('groups', [Groups::class, 'create']);
         Route::get('groups/{id}', [Groups::class, 'show']);
+        Route::get('groups/{id}/export', [Groups::class, 'export']);
         Route::post('groups/{id}', [Groups::class, 'change']);
         Route::post('numbers/check', [Groups::class, 'check']);
         Route::get('blocked', [Groups::class, 'blocked']);
@@ -96,5 +107,11 @@ Route::prefix('console')->middleware(['auth', 'throttle:300,1,console:'])->group
         Route::get('tenants', [Team::class, 'tenants']);
         Route::post('tenants', [Team::class, 'tenant']);
         Route::post('tenants/{id}', [Team::class, 'toggle']);
+        Route::post('tenants/{id}/open', [Owner::class, 'open']);
+        Route::get('owner/reports', Reports::class);
+        Route::get('owner/messages', [Owner::class, 'messages']);
+        Route::get('owner/problems', [Owner::class, 'problems']);
+        Route::get('registration', [Register::class, 'show']);
+        Route::post('registration', [Register::class, 'change']);
     });
 });

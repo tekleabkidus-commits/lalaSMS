@@ -5,6 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const shots = process.env.SHOTS;
 const shot = async (page: Page, name: string) => {
@@ -128,6 +129,30 @@ test("a tenant connects phones and sends to everyone", async ({
   await expect(page.getByText("yes@example.com")).toBeVisible();
   await shot(page, "01-tenants");
   await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Open registration" }).click();
+  await page.getByLabel("New registration password").fill("OPEN SESAME");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".code")).toHaveText("OPEN SESAME");
+  await shot(page, "01-registration");
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  // A company makes its own account.
+  await page.getByRole("button", { name: "Register your company" }).click();
+  await page.getByLabel("Company name").fill("Selam Shop");
+  await page.getByLabel("Email").fill("selam@example.com");
+  await page.getByLabel("Your new password").fill("selam password 1");
+  await page.getByLabel("Registration password").fill("guess");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The registration password is not correct.",
+  );
+  await shot(page, "01-register");
+  await page.getByLabel("Registration password").fill("OPEN SESAME");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Connect your first phone" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
 
   await signIn("yes@example.com", "tenant password 1");
@@ -219,6 +244,94 @@ test("a tenant connects phones and sends to everyone", async ({
   await expect(page.getByText("No SMS from")).toHaveCount(0);
   await shot(page, "10-settings");
   [a, b, c].forEach((p) => p.stop());
+
+  await page.goto("/#/send");
+  await page
+    .getByLabel("Message", { exact: true })
+    .fill("Your bonus is ready. Play today.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Message saved")).toBeVisible();
+  await page.getByRole("link", { name: "Reports" }).click();
+  await expect(page.getByText("of 180 SMS sent")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "VIP players" })).toBeVisible();
+  await shot(page, "11-reports");
+
+  // The platform owner looks at everything and helps.
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn("owner@example.com", "platform password 1");
+  await page.getByRole("link", { name: "Reports" }).click();
+  await expect(page.getByRole("cell", { name: "Yes Bet" })).toBeVisible();
+  await shot(page, "12-owner-reports");
+  await page.getByLabel("Tenant", { exact: true }).selectOption("Yes Bet");
+  await page.getByLabel("Contact group").selectOption("VIP players");
+  await expect(page.getByText("of 180 SMS sent")).toBeVisible();
+  await page.locator(".sendrow").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "180 of 180 sent",
+  );
+  await page.getByRole("link", { name: "Messages" }).click();
+  await expect(page.getByText("Your bonus is ready")).toBeVisible();
+  await shot(page, "13-owner-messages");
+  await page.getByRole("link", { name: "Problems" }).click();
+  await expect(page.getByText("No phone connected")).toBeVisible();
+  await shot(page, "14-owner-problems");
+  await page.getByRole("link", { name: "Tenants" }).click();
+  await page.getByRole("link", { name: /Selam Shop/ }).click();
+  await page.getByRole("tab", { name: "Contact groups" }).click();
+  await page.getByRole("button", { name: "New group" }).click();
+  await page.getByLabel("Group name").fill("Customers");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "customers.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("0911000001\n0911000002\n0711000003\n"),
+  });
+  await page.getByRole("button", { name: "Save 3 numbers" }).click();
+  await expect(page.getByText("Customers")).toBeVisible();
+  await shot(page, "15-owner-groups");
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download" }).click(),
+  ]);
+  expect(
+    readFileSync(await file.path(), "utf8")
+      .trim()
+      .split("\n"),
+  ).toEqual(["number", "251711000003", "251911000001", "251911000002"]);
+  await page.getByRole("link", { name: /Customers/ }).click();
+  await expect(page.getByText("0911 00 00 01")).toBeVisible();
+  await page.getByRole("link", { name: "Numbers" }).click();
+  await page.getByRole("button", { name: "Sign in to this account" }).click();
+  await expect(page.getByText("You are in Selam Shop")).toBeVisible();
+  await shot(page, "16-visiting");
+  await page.getByRole("link", { name: "Numbers" }).click();
+  await expect(page.getByText("Customers")).toBeVisible();
+  await page.getByRole("button", { name: "Back to my account" }).click();
+  await expect(page.getByRole("heading", { name: "Tenants" })).toBeVisible();
+  if (shots) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [path, name] of [
+      ["", "o-tenants"],
+      ["reports", "o-reports"],
+      ["problems", "o-problems"],
+      ["t/1", "o-tenant"],
+      ["t/1/numbers", "o-groups"],
+    ]) {
+      await page.goto("/#/" + path);
+      await page.waitForTimeout(900);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(390);
+      await page.screenshot({ path: `${shots}/${name}.png` });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn("yes@example.com", "tenant password 1");
+  await expect(
+    page.getByRole("link", { name: "Send", exact: true }),
+  ).toBeVisible();
   if (shots) {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [path, name] of [

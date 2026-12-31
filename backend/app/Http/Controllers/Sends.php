@@ -15,7 +15,7 @@ class Sends
 
     private function own(Request $r, int $id): object
     {
-        return DB::table('sends')->where('tenant_id', $r->user()->tenant_id)->find($id) ?? abort(404);
+        return DB::table('sends')->where('tenant_id', Access::tenant())->find($id) ?? abort(404);
     }
 
     /** SIM ids that belong to this tenant's own connected phones. */
@@ -23,7 +23,7 @@ class Sends
     {
         $ids = array_values(array_unique($r->validate(['sims' => 'required|array|min:1|max:500', 'sims.*' => 'integer'], ['sims.required' => 'Choose at least one SIM.'])['sims']));
         $own = DB::table('sims as s')->join('devices as d', 'd.id', 's.device_id')->whereIn('s.id', $ids)
-            ->where(['d.tenant_id' => $r->user()->tenant_id, 'd.revoked' => false])->count();
+            ->where(['d.tenant_id' => Access::tenant(), 'd.revoked' => false])->count();
         abort_unless($own === count($ids), 422, 'One of the chosen SIMs is no longer connected.');
 
         return $ids;
@@ -31,7 +31,7 @@ class Sends
 
     public function home(Request $r)
     {
-        $t = $r->user()->tenant_id;
+        $t = Access::tenant();
         $this->engine->tidy($t);
         $today = DB::table('texts')->where('tenant_id', $t)->where('updated_at', '>=', Phones::today($t))->whereIn('status', ['sent', 'failed', 'unconfirmed'])
             ->selectRaw('status,count(*) as n')->groupBy('status')->pluck('n', 'status');
@@ -42,12 +42,20 @@ class Sends
             'phones' => Phones::list($t), 'sends' => $this->rows($t)->whereIn('x.status', ['sending', 'paused'])->limit(10)->get()->map($this->shape(...))];
     }
 
-    private function rows(int $tenant)
+    /** Sends chosen by the reports page. With a group, only that group's numbers are counted. */
+    public function list(callable $chosen, ?int $group)
     {
-        $count = fn (string $as, array $states) => DB::raw('(select count(*) from texts where send_id=x.id and status in (\''.implode("','", $states)."')) as $as");
+        return $chosen($this->rows(null, $group))->join('tenants as t', 't.id', 'x.tenant_id')->addSelect('x.tenant_id', 't.name as tenant')
+            ->paginate(20)->through($this->shape(...));
+    }
 
-        return DB::table('sends as x')->leftJoin('users as u', 'u.id', 'x.user_id')->where('x.tenant_id', $tenant)->orderByDesc('x.id')
-            ->select('x.id', 'x.body', 'x.segments', 'x.status', 'x.audience', 'x.total', 'x.blocked', 'x.starts_at', 'x.finished_at', 'x.created_at', 'u.name as sender',
+    private function rows(?int $tenant, ?int $group = null)
+    {
+        $part = $group ? " and groups @> array[$group]::bigint[]" : '';
+        $count = fn (string $as, array $states) => DB::raw('(select count(*) from texts where send_id=x.id and status in (\''.implode("','", $states)."')$part) as $as");
+
+        return DB::table('sends as x')->leftJoin('users as u', 'u.id', 'x.user_id')->when($tenant, fn ($q) => $q->where('x.tenant_id', $tenant))->orderByDesc('x.id')
+            ->select('x.id', 'x.body', 'x.segments', 'x.status', 'x.audience', $group ? DB::raw("(select count(*) from texts where send_id=x.id$part) as total") : 'x.total', $group ? $count('blocked', ['blocked']) : 'x.blocked', 'x.starts_at', 'x.finished_at', 'x.created_at', 'u.name as sender',
                 $count('sent', ['sent']), $count('failed', ['failed']), $count('unconfirmed', ['unconfirmed']), $count('waiting', ['queued', 'sending']), $count('cancelled', ['cancelled']));
     }
 
@@ -60,14 +68,6 @@ class Sends
         return $s;
     }
 
-    public function index(Request $r)
-    {
-        $t = $r->user()->tenant_id;
-        $this->engine->tidy($t);
-
-        return $this->rows($t)->paginate(20)->through($this->shape(...));
-    }
-
     public function measure(Request $r)
     {
         return Text::measure($r->validate(['body' => 'required|string|max:1000'])['body']);
@@ -76,7 +76,7 @@ class Sends
     public function create(Request $r)
     {
         $d = $r->validate(['body' => 'required|string|max:1000', 'groups' => 'nullable|array|max:100', 'groups.*' => 'integer', 'starts_at' => 'nullable|date|after:now', 'key' => 'required|uuid']);
-        $t = $r->user()->tenant_id;
+        $t = Access::tenant();
         $same = DB::table('sends')->where(['tenant_id' => $t, 'request_key' => $d['key']])->value('id');
         if ($same) {
             return ['id' => $same]; // The same tap arrived twice.
@@ -96,7 +96,7 @@ class Sends
     public function show(Request $r, int $id)
     {
         $this->own($r, $id);
-        $t = $r->user()->tenant_id;
+        $t = Access::tenant();
         $this->engine->tidy($t);
         $send = $this->shape($this->rows($t)->where('x.id', $id)->first());
         $chosen = DB::table('send_sims')->where('send_id', $id)->pluck('sim_id')->all();
@@ -139,7 +139,7 @@ class Sends
     public function export(Request $r, int $id)
     {
         $this->own($r, $id);
-        $zone = DB::table('tenants')->where('id', $r->user()->tenant_id)->value('timezone');
+        $zone = DB::table('tenants')->where('id', Access::tenant())->value('timezone');
 
         return response()->streamDownload(function () use ($id, $zone) {
             $out = fopen('php://output', 'w');

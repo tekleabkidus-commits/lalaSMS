@@ -33,6 +33,7 @@ class Security
         });
         abort_unless($ok, 401);
         $r->session()->regenerate();
+        $r->session()->forget('owner');
         Access::audit('login');
 
         return ['token' => csrf_token()];

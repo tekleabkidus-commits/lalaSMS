@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Access;
 use App\Models\User;
-use App\Phones\Login;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +16,7 @@ class Team
         $u = $r->user();
         $t = $u->tenant_id ? DB::table('tenants')->find($u->tenant_id) : null;
 
-        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'account' => $t?->name, 'abilities' => Access::abilities($u), 'mfa' => (bool) $u->mfa_secret,
+        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'account' => $t?->name, 'abilities' => Access::abilities($u), 'mfa' => (bool) $u->mfa_secret, 'visiting' => $r->session()->has('owner'),
             'timezone' => $t?->timezone, 'quiet_start' => $t?->quiet_start, 'quiet_end' => $t?->quiet_end];
     }
 
@@ -71,7 +70,7 @@ class Team
 
     public function saved(Request $r)
     {
-        return ['messages' => DB::table('templates')->where('tenant_id', $r->user()->tenant_id)->orderByDesc('id')->limit(100)->get(['id', 'name', 'body'])];
+        return ['messages' => DB::table('templates')->where('tenant_id', Access::tenant())->orderByDesc('id')->limit(100)->get(['id', 'name', 'body'])];
     }
 
     public function save(Request $r)
@@ -88,28 +87,24 @@ class Team
         return ['ok' => true];
     }
 
-    public function tenants()
+    public function tenants(Request $r)
     {
-        return DB::table('tenants as t')->select('id', 'name', 'active', 'created_at')
+        $find = trim((string) $r->query('find'));
+
+        return DB::table('tenants as t')->when($r->query('id'), fn ($q, $id) => $q->where('id', (int) $id))->when($find !== '', fn ($q) => $q->where('name', 'ilike', '%'.addcslashes($find, '%_\\').'%'))->select('id', 'name', 'active', 'created_at')
             ->selectSub(DB::table('users')->select('email')->whereColumn('tenant_id', 't.id')->where('role', 'owner')->orderBy('id')->limit(1), 'email')
             ->selectSub(DB::table('devices')->selectRaw('count(*)')->whereColumn('tenant_id', 't.id')->where('revoked', false), 'phones')
             ->selectSub(DB::table('devices')->selectRaw('count(*)')->whereColumn('tenant_id', 't.id')->where('revoked', false)->where('last_seen', '>', now()->subMinute()), 'online')
             ->selectSub(DB::table('texts')->selectRaw('count(*)')->whereColumn('tenant_id', 't.id')->where('status', 'sent')->where('updated_at', '>=', now()->subDays(30)), 'sent')
-            ->orderByDesc('id')->paginate(50);
+            ->when($r->query('all'), fn ($q) => $q->orderBy('name'))->orderByDesc('id')->paginate($r->query('all') ? 1000 : 50);
     }
 
     public function tenant(Request $r)
     {
-        $d = $r->validate(['name' => 'required|string|max:100|unique:tenants', 'email' => 'required|email|max:255|unique:users', 'password' => 'required|string|min:10|max:72'],
-            ['name.unique' => 'A tenant with this name already exists.', 'email.unique' => 'This email already has an account.']);
+        $id = Register::tenant($r);
+        Access::audit('tenant.created', $id, $id);
 
-        return DB::transaction(function () use ($d) {
-            $id = DB::table('tenants')->insertGetId(['name' => $d['name']] + Login::fresh($d['name']));
-            User::forceCreate(['name' => $d['name'], 'email' => strtolower($d['email']), 'password' => $d['password'], 'tenant_id' => $id, 'role' => 'owner']);
-            Access::audit('tenant.created', $id, $id);
-
-            return ['id' => $id];
-        });
+        return ['id' => $id];
     }
 
     public function toggle(Request $r, int $id)

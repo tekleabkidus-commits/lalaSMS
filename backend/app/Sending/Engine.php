@@ -276,15 +276,16 @@ final class Engine
                 'request_key' => $key, 'starts_at' => $at ?? now(), 'created_at' => now()]);
             DB::table('send_sims')->insert(array_map(fn ($sim) => ['send_id' => $id, 'sim_id' => $sim], $sims));
             $now = now()->toDateTimeString();
+            if ($groups) {
+                DB::table('send_groups')->insert(array_map(fn ($g) => ['send_id' => $id, 'group_id' => $g], $groups));
+                DB::table('texts')->insertOrIgnoreUsing(['send_id', 'tenant_id', 'phone', 'network', 'next_try', 'updated_at', 'groups'],
+                    DB::table('group_numbers')->whereIn('group_id', $groups)->selectRaw("?::bigint, ?::bigint, phone,
+                     case left(phone,5) when '+2519' then 'ethio' when '+2517' then 'safaricom' else 'other' end, ?::timestamptz, ?::timestamptz, array_agg(group_id)",
+                        [$id, $tenant->id, $now, $now])->groupBy('phone')->orderBy('phone'));
+            }
             foreach (array_chunk($numbers, 5000) as $chunk) {
                 DB::table('texts')->insertOrIgnore(array_map(fn ($p) => ['send_id' => $id, 'tenant_id' => $tenant->id, 'phone' => $p,
                     'network' => Numbers::network($p), 'next_try' => $now, 'updated_at' => $now], $chunk));
-            }
-            if ($groups) {
-                DB::table('texts')->insertOrIgnoreUsing(['send_id', 'tenant_id', 'phone', 'network', 'next_try', 'updated_at'],
-                    DB::table('group_numbers')->whereIn('group_id', $groups)->selectRaw("?::bigint, ?::bigint, phone,
-                     case left(phone,5) when '+2519' then 'ethio' when '+2517' then 'safaricom' else 'other' end, ?::timestamptz, ?::timestamptz",
-                        [$id, $tenant->id, $now, $now])->distinct()->orderBy('phone'));
             }
             $blocked = DB::table('texts')->where('send_id', $id)
                 ->whereIn('phone', DB::table('suppressions')->select('phone')->where('tenant_id', $tenant->id))->update(['status' => 'blocked']);

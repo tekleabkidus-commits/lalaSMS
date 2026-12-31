@@ -167,6 +167,11 @@ final class Numbers
         if (! $ok || $bytes > 150_000_000 || $zip->numFiles > 1000) {
             throw ValidationException::withMessages(['file' => 'This Excel file could not be read. Save it as CSV and try again.']);
         }
+        // The Excel library gets stuck on a number format made of many open brackets (GHSA-2fvc-2hc6-3v92). Excel itself stops at 255 characters.
+        $styles = (string) $zip->getFromName('xl/styles.xml', 20_000_000);
         $zip->close();
+        if (preg_match('/formatCode\s*=\s*("[^"]{1000}|\'[^\']{1000})/i', $styles)) {
+            throw ValidationException::withMessages(['file' => 'This Excel file could not be read. Save it as CSV and try again.']);
+        }
     }
 }

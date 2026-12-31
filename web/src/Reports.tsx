@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { ArrowLeft, Download } from "lucide-react";
 import {
+  address,
   local,
   number,
+  page as place,
   plural,
   request,
   when,
+  type Group,
   type Phone,
   type Send,
   type Sim,
+  type Totals,
 } from "./api";
 import {
   Button,
@@ -35,7 +39,7 @@ const words: Record<string, string> = {
   blocked: "Blocked",
 };
 
-export function Bar({ send: s }: { send: Send }) {
+export function Bar({ send: s }: { send: Totals }) {
   const total = Math.max(1, s.total - s.blocked);
   return (
     <div
@@ -54,9 +58,14 @@ export function Bar({ send: s }: { send: Send }) {
   );
 }
 
-export function SendRow({ send: s }: { send: Send }) {
+export function SendRow({ send: s, owner }: { send: Send; owner?: boolean }) {
   return (
-    <a className="sendrow" href={"#/reports/" + s.id}>
+    <a
+      className="sendrow"
+      href={
+        owner ? `#/t/${s.tenant_id}/reports/${s.id}` : place("reports/" + s.id)
+      }
+    >
       <span className="text">{s.body}</span>
       <span className={"tag " + s.status}>{words[s.status]}</span>
       <Bar send={s} />
@@ -66,38 +75,284 @@ export function SendRow({ send: s }: { send: Send }) {
           : `${number(s.sent)} of ${number(s.total - s.blocked)} sent${s.failed ? `, ${number(s.failed)} failed` : ""}`}
       </span>
       <span className="muted right">
+        {owner && `${s.tenant}: `}
         {s.audience}, {when(s.created_at)}
       </span>
     </a>
   );
 }
 
-export function Reports() {
-  const [page, move] = useState(1);
-  const { data, error } = useLive<{ data: Send[]; last_page: number }>(
-    "/console/sends?page=" + page,
-    8,
+const day = (ago: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - ago);
+  return d.toLocaleDateString("en-CA");
+};
+const periods: [string, string, () => string][] = [
+  ["today", "Today", () => day(0)],
+  ["7", "Last 7 days", () => day(6)],
+  ["30", "Last 30 days", () => day(29)],
+  ["all", "All time", () => ""],
+  ["dates", "Choose dates", () => day(6)],
+];
+
+type Line = Totals & { id: number; name: string };
+
+/** Totals of a tenant or contact group, one line each. */
+function Lines({
+  title,
+  lines,
+  pick,
+}: {
+  title: string;
+  lines: Line[];
+  pick: (id: number) => void;
+}) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      <div className="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Sent</th>
+              <th>Failed</th>
+              <th>Unconfirmed</th>
+              <th>Waiting</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.id}>
+                <td>
+                  <button className="link" onClick={() => pick(l.id)}>
+                    {l.name}
+                  </button>
+                </td>
+                <td>{number(l.sent)}</td>
+                <td className={l.failed ? "bad" : ""}>{number(l.failed)}</td>
+                <td className={l.unconfirmed ? "warn" : ""}>
+                  {number(l.unconfirmed)}
+                </td>
+                <td>{number(l.waiting)}</td>
+                <td>{number(l.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function GroupFilter({
+  tenant,
+  value,
+  choose,
+}: {
+  tenant?: number;
+  value: string;
+  choose: (id: string) => void;
+}) {
+  const { data } = useLive<{ groups: Group[] }>(
+    "/console/groups" + (tenant ? "?tenant=" + tenant : ""),
   );
   return (
+    <select
+      aria-label="Contact group"
+      value={value}
+      onChange={(e) => choose(e.target.value)}
+    >
+      <option value="">All contact groups</option>
+      {data?.groups.map((g) => (
+        <option key={g.id} value={g.id}>
+          {g.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** A tenant's own reports, or, for the platform owner, those of every tenant or one. */
+export function Reports({
+  owner,
+  tenant: fixed,
+  lists = true,
+}: {
+  owner?: boolean;
+  tenant?: number;
+  lists?: boolean;
+}) {
+  const [page, move] = useState(1);
+  const [picked, pickTenant] = useState("");
+  const [group, pickGroup] = useState("");
+  const [period, setPeriod] = useState("30");
+  const [from, setFrom] = useState(day(29));
+  const [to, setTo] = useState("");
+  const tenant = fixed ?? (picked ? Number(picked) : undefined);
+  const query = new URLSearchParams({ page: String(page) });
+  if (tenant) query.set("tenant", String(tenant));
+  if (group) query.set("group", group);
+  if (from) query.set("from", from);
+  if (to) query.set("to", to);
+  const { data, error } = useLive<{
+    totals: Totals;
+    tenants: Line[];
+    groups: Line[];
+    sends: { data: Send[]; last_page: number };
+  }>(
+    (owner || fixed ? "/console/owner/reports?" : "/console/reports?") + query,
+    8,
+  );
+  const all = useLive<{ data: { id: number; name: string }[] }>(
+    owner ? "/console/tenants?all=1" : "/console/me",
+  ).data;
+  const t = data?.totals;
+  return (
     <>
-      <h1>Reports</h1>
-      {!data ? (
+      {!fixed && <h1>Reports</h1>}
+      <div className="filters">
+        {owner && (
+          <select
+            aria-label="Tenant"
+            value={picked}
+            onChange={(e) => {
+              pickTenant(e.target.value);
+              pickGroup("");
+              move(1);
+            }}
+          >
+            <option value="">All tenants</option>
+            {all?.data?.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {lists && (!owner || tenant) && (
+          <GroupFilter
+            key={tenant}
+            tenant={tenant}
+            value={group}
+            choose={(id) => {
+              pickGroup(id);
+              move(1);
+            }}
+          />
+        )}
+        <select
+          aria-label="Period"
+          value={period}
+          onChange={(e) => {
+            setPeriod(e.target.value);
+            setFrom(periods.find(([k]) => k === e.target.value)![2]());
+            setTo(e.target.value === "dates" ? day(0) : "");
+            move(1);
+          }}
+        >
+          {periods.map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}
+            </option>
+          ))}
+        </select>
+        {period === "dates" && (
+          <>
+            <input
+              type="date"
+              aria-label="From"
+              value={from}
+              max={to}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                move(1);
+              }}
+            />
+            <input
+              type="date"
+              aria-label="To"
+              value={to}
+              min={from}
+              onChange={(e) => {
+                setTo(e.target.value);
+                move(1);
+              }}
+            />
+          </>
+        )}
+      </div>
+      {!data || !t ? (
         <Loading error={error} />
-      ) : !data.data.length ? (
+      ) : !t.total ? (
         <div className="empty">
-          <p>Your sends will appear here with the result for every number.</p>
-          <Button kind="main" onClick={() => go("send")}>
-            Send SMS
-          </Button>
+          <p>
+            {owner || fixed || group || period !== "30"
+              ? "Nothing was sent in this period."
+              : "Your sends will appear here with the result for every number."}
+          </p>
+          {!owner && !fixed && (
+            <Button kind="main" onClick={() => go("send")}>
+              Send SMS
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="rows">
-          {data.data.map((s) => (
-            <SendRow key={s.id} send={s} />
-          ))}
-        </div>
+        <>
+          <div className="totals">
+            <p className="figure">
+              {number(t.sent)}{" "}
+              <small>of {number(t.total - t.blocked)} SMS sent</small>
+            </p>
+            <Bar send={t} />
+            <p className="counts">
+              {t.waiting > 0 && <span>{number(t.waiting)} waiting</span>}
+              {t.failed > 0 && (
+                <span className="bad">{number(t.failed)} failed</span>
+              )}
+              {t.unconfirmed > 0 && (
+                <span className="warn">
+                  {number(t.unconfirmed)} unconfirmed
+                </span>
+              )}
+              {t.blocked > 0 && (
+                <span>{number(t.blocked)} blocked numbers skipped</span>
+              )}
+              {t.cancelled > 0 && <span>{number(t.cancelled)} not sent</span>}
+            </p>
+          </div>
+          {data.tenants.length > 0 && (
+            <Lines
+              title="By tenant"
+              lines={data.tenants}
+              pick={(id) => {
+                pickTenant(String(id));
+                move(1);
+              }}
+            />
+          )}
+          {data.groups.length > 0 && (
+            <Lines
+              title="By contact group"
+              lines={data.groups}
+              pick={(id) => {
+                pickGroup(String(id));
+                move(1);
+              }}
+            />
+          )}
+          <section>
+            <h2>Sends</h2>
+            <div className="rows">
+              {data.sends.data.map((s) => (
+                <SendRow key={s.id} send={s} owner={owner} />
+              ))}
+            </div>
+          </section>
+          <Pager page={page} last={data.sends.last_page} move={move} />
+        </>
       )}
-      {data && <Pager page={page} last={data.last_page} move={move} />}
     </>
   );
 }
@@ -149,7 +404,7 @@ function NumberList({ id, send }: { id: number; send: Send }) {
     <section>
       <div className="row between">
         <h2>Numbers</h2>
-        <a className="btn" href={`/console/sends/${id}/export`}>
+        <a className="btn" href={address(`/console/sends/${id}/export`)}>
           <Download size={17} /> Download list
         </a>
       </div>
@@ -226,7 +481,7 @@ export function SendDetail({ id, can }: { id: number; can: boolean }) {
   const used = data.sims.filter((x) => x.chosen || x.sent || x.failed);
   return (
     <>
-      <a className="back" href="#/reports">
+      <a className="back" href={place("reports")}>
         <ArrowLeft size={17} /> Reports
       </a>
       <div className="row between top">

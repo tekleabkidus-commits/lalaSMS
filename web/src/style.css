@@ -728,6 +728,81 @@ dialog::backdrop {
   margin: 14px 0 20px;
 }
 
+/* Reports: filters and totals */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 22px;
+}
+.figure {
+  font-size: 2rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.figure small {
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--soft);
+}
+.table {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  padding: 8px 0 8px 18px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+th {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--soft);
+}
+th:first-child,
+td:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+/* The platform owner */
+.visiting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 18px;
+  margin-bottom: 24px;
+  border-radius: 12px;
+  background: var(--lime);
+  color: #16283e;
+}
+.visiting .btn {
+  background: #16283e;
+  color: #fff;
+  border-color: transparent;
+}
+.saved {
+  display: block;
+  white-space: pre-line;
+}
+.lamp.bad {
+  background: var(--bad);
+}
+.lamp.warn {
+  background: var(--warn);
+}
+
 @media (max-width: 760px) {
   .app {
     display: block;
@@ -748,6 +823,14 @@ dialog::backdrop {
     gap: 2px;
     padding: 7px 2px;
     font-size: 0.72rem;
+  }
+  th,
+  td {
+    padding-left: 10px;
+  }
+  th:nth-child(5),
+  td:nth-child(5) {
+    display: none;
   }
   .app > nav .brand {
     display: none;

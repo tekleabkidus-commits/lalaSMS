@@ -1,16 +1,8 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { number, plural, request, type Me } from "./api";
-import {
-  Button,
-  complain,
-  Dialog,
-  Form,
-  Loading,
-  Pager,
-  toast,
-  useLive,
-} from "./ui";
+import { request, type Me } from "./api";
+import { Button, complain, Dialog, Form, Loading, toast, useLive } from "./ui";
+import { Registration } from "./Owner";
 
 const roles: Record<string, string> = {
   owner: "Owner",
@@ -282,111 +274,15 @@ export function Settings({
   return (
     <>
       <h1>Settings</h1>
+      {me.abilities.includes("tenants") && <Registration />}
       {manage && <Quiet me={me} reload={reload} />}
       {manage && <People me={me} />}
-      <Account me={me} reload={reload} />
+      {!me.visiting && <Account me={me} reload={reload} />}
       <section>
         <Button onClick={() => request("/logout", {}).then(leave)}>
           Sign out
         </Button>
       </section>
-    </>
-  );
-}
-
-export function Tenants() {
-  const [page, move] = useState(1);
-  const { data, error, load } = useLive<{
-    data: {
-      id: number;
-      name: string;
-      email: string;
-      active: boolean;
-      phones: number;
-      online: number;
-      sent: number;
-    }[];
-    last_page: number;
-  }>("/console/tenants?page=" + page);
-  const [add, open] = useState(false);
-  return (
-    <>
-      <div className="row between top">
-        <h1>Tenants</h1>
-        <Button kind="main" onClick={() => open(true)}>
-          <Plus size={18} /> New tenant
-        </Button>
-      </div>
-      {!data ? (
-        <Loading error={error} />
-      ) : (
-        <ul className="list big">
-          {data.data.map((t) => (
-            <li key={t.id}>
-              <span className="grow">
-                <b>{t.name}</b>
-                <small className="muted">
-                  {t.active ? t.email : "Suspended"}.{" "}
-                  {plural(t.phones, "phone")}, {t.online} online.{" "}
-                  {number(t.sent)} SMS in 30 days.
-                </small>
-              </span>
-              <Button
-                kind="quiet"
-                onClick={() =>
-                  request("/console/tenants/" + t.id, {
-                    active: !t.active,
-                  }).then(load)
-                }
-              >
-                {t.active ? "Suspend" : "Enable"}
-              </Button>
-            </li>
-          ))}
-          {!data.data.length && (
-            <li className="muted">
-              Add a tenant for each business. Its owner signs in here and
-              connects its own phones.
-            </li>
-          )}
-        </ul>
-      )}
-      {data && <Pager page={page} last={data.last_page} move={move} />}
-      {add && (
-        <Dialog title="New tenant" close={() => open(false)}>
-          <Form
-            action="Create tenant"
-            submit={async (d) => {
-              await request("/console/tenants", d);
-              toast("Tenant created");
-              open(false);
-              load();
-            }}
-          >
-            <label className="field">
-              Business name
-              <input name="name" required maxLength={100} autoFocus />
-            </label>
-            <label className="field">
-              Owner's email
-              <input name="email" type="email" required />
-            </label>
-            <label className="field">
-              Owner's password
-              <input
-                name="password"
-                type="text"
-                minLength={10}
-                required
-                autoComplete="off"
-              />
-              <small className="muted">
-                At least 10 characters. They can change it later.
-              </small>
-            </label>
-          </Form>
-        </Dialog>
-      )}
     </>
   );
 }

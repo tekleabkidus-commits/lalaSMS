@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Plus, Trash2 } from "lucide-react";
 import {
+  address,
   local,
   number,
+  page as place,
   plural,
   request,
   when,
@@ -78,7 +80,7 @@ function AddNumbers({
   );
 }
 
-export function Numbers() {
+export function Numbers({ can, part }: { can: boolean; part?: boolean }) {
   const { data, error, load } = useLive<{ groups: Group[]; blocked: number }>(
     "/console/groups",
   );
@@ -86,7 +88,7 @@ export function Numbers() {
   return (
     <>
       <div className="row between top">
-        <h1>Numbers</h1>
+        {part ? <h2>Contact groups</h2> : <h1>Numbers</h1>}
         <Button kind="main" onClick={() => open(true)}>
           <Plus size={18} /> New group
         </Button>
@@ -106,17 +108,26 @@ export function Numbers() {
           <ul className="list big">
             {data.groups.map((g) => (
               <li key={g.id}>
-                <a className="grow" href={"#/numbers/" + g.id}>
+                <a className="grow" href={place("numbers/" + g.id)}>
                   <b>{g.name}</b>
                   <small className="muted">{plural(g.numbers, "number")}</small>
                 </a>
-                <Button onClick={() => go("send?group=" + g.id)}>
-                  Send SMS
-                </Button>
+                {can ? (
+                  <Button onClick={() => go("send?group=" + g.id)}>
+                    Send SMS
+                  </Button>
+                ) : (
+                  <a
+                    className="btn"
+                    href={address(`/console/groups/${g.id}/export`)}
+                  >
+                    <Download size={17} /> Download
+                  </a>
+                )}
               </li>
             ))}
             <li>
-              <a className="grow" href="#/numbers/blocked">
+              <a className="grow" href={place("numbers/blocked")}>
                 <b>Blocked numbers</b>
                 <small className="muted">
                   {data.blocked
@@ -164,7 +175,7 @@ export function GroupPage({ id }: { id: number | "blocked" }) {
   }>(`${base}?page=${page}&find=${encodeURIComponent(find)}`);
   return (
     <>
-      <a className="back" href="#/numbers">
+      <a className="back" href={place("numbers")}>
         <ArrowLeft size={17} /> Numbers
       </a>
       <div className="row between top">
@@ -174,6 +185,11 @@ export function GroupPage({ id }: { id: number | "blocked" }) {
             <Button kind="danger" onClick={() => askRemove(true)}>
               Delete group
             </Button>
+          )}
+          {!blocked && (
+            <a className="btn" href={address(base + "/export")}>
+              <Download size={17} /> Download
+            </a>
           )}
           <Button kind="main" onClick={() => open(true)}>
             <Plus size={18} /> Add numbers

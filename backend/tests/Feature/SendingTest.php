@@ -348,6 +348,17 @@ class SendingTest extends TestCase
         $this->postJson('/console/groups', ['name' => 'Empty', 'numbers' => 'none'])->assertUnprocessable();
     }
 
+    public function test_an_excel_file_made_to_hang_the_server_is_refused(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'x').'.xlsx';
+        $zip = new \ZipArchive;
+        $zip->open($path, \ZipArchive::CREATE);
+        $zip->addFromString('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="'.str_repeat('[', 50000).'\\]"/></numFmts></styleSheet>');
+        $zip->close();
+        $this->actingAs($this->owner)->post('/console/groups', ['name' => 'Bad', 'file' => new UploadedFile($path, 'list.xlsx', null, null, true)], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('file');
+    }
+
     public function test_the_same_tap_twice_sends_once_and_roles_are_enforced(): void
     {
         $this->phone('a');

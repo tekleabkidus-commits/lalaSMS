@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Register;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,10 @@ Artisan::command('lala:owner {email}', function () {
     User::forceCreate(['name' => 'Platform Owner', 'role' => 'owner', 'email' => $email, 'password' => $password]);
     $this->info('Platform owner created.');
 });
+Artisan::command('lala:registration-password {password}', function () {
+    Register::set($this->argument('password'));
+    $this->info('Businesses can now register with this password.');
+})->purpose('Set the one password a business needs to register');
 // Cloud deploy commands cannot answer the interactive lala:owner prompt.
 // A normal redeploy must never change an existing owner's credentials.
 Artisan::command('lala:bootstrap-owner {--rotate-password : Replace only the matching initial owner password and revoke prior access}', function () {

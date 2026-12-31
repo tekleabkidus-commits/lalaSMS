@@ -4,27 +4,30 @@ import {
   Building2,
   ChartNoAxesColumn,
   House,
+  MessageSquareText,
   Send as SendIcon,
   Settings2,
   Smartphone,
+  TriangleAlert,
   UsersRound,
 } from "lucide-react";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/noto-sans-ethiopic";
-import { request, type Me } from "./api";
-import { Form, go, Toaster } from "./ui";
+import { lookAt, request, type Me } from "./api";
+import { Button, Form, Toaster } from "./ui";
 import { Home } from "./Home";
 import { SendPage } from "./Send";
 import { Reports, SendDetail } from "./Reports";
 import { GroupPage, Numbers } from "./Numbers";
 import { Phones } from "./Phones";
-import { Settings, Tenants } from "./Settings";
+import { Settings } from "./Settings";
+import { leaveTenant, Messages, Problems, TenantPage, Tenants } from "./Owner";
 import "./style.css";
 
 function Login({ done }: { done: () => void }) {
   const query = new URLSearchParams(location.search);
   const token = query.get("token");
-  const [mode, set] = useState<"in" | "forgot" | "sent">("in");
+  const [mode, set] = useState<"in" | "forgot" | "sent" | "register">("in");
   return (
     <main className="login">
       <img src="/lala.svg" alt="" width={56} height={56} />
@@ -56,6 +59,57 @@ function Login({ done }: { done: () => void }) {
         </Form>
       ) : mode === "sent" ? (
         <p>If this email has an account, a reset link is on its way.</p>
+      ) : mode === "register" ? (
+        <Form
+          key="register"
+          action="Create account"
+          submit={async (d) => {
+            await request("/register", d);
+            done();
+          }}
+        >
+          <label className="field">
+            Company name
+            <input
+              name="name"
+              required
+              maxLength={100}
+              autoComplete="organization"
+            />
+          </label>
+          <label className="field">
+            Email
+            <input name="email" type="email" required autoComplete="username" />
+          </label>
+          <label className="field">
+            Your new password
+            <input
+              name="password"
+              type="password"
+              minLength={10}
+              required
+              autoComplete="new-password"
+            />
+            <small className="muted">
+              At least 10 characters. You sign in with it.
+            </small>
+          </label>
+          <label className="field">
+            Registration password
+            <input
+              name="code"
+              required
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            <small className="muted">The one LalaSMS gave you.</small>
+          </label>
+          <p className="muted">
+            The LalaSMS owner can see your messages, numbers and reports, and
+            can open your account to help you.
+          </p>
+        </Form>
       ) : mode === "forgot" ? (
         <Form
           action="Send reset link"
@@ -110,12 +164,19 @@ function Login({ done }: { done: () => void }) {
         </Form>
       )}
       {!token && mode !== "sent" && (
-        <button
-          className="link"
-          onClick={() => set(mode === "in" ? "forgot" : "in")}
-        >
-          {mode === "in" ? "Forgot password?" : "Back to sign in"}
-        </button>
+        <p className="row between">
+          <button
+            className="link"
+            onClick={() => set(mode === "in" ? "register" : "in")}
+          >
+            {mode === "in" ? "Register your company" : "Back to sign in"}
+          </button>
+          {mode === "in" && (
+            <button className="link" onClick={() => set("forgot")}>
+              Forgot password?
+            </button>
+          )}
+        </p>
       )}
     </main>
   );
@@ -139,7 +200,7 @@ function App() {
     return (
       <Login
         done={() => {
-          go("");
+          location.hash = "#/";
           reload();
         }}
       />
@@ -147,9 +208,19 @@ function App() {
   const platform = me.abilities.includes("tenants");
   const can = me.abilities.includes("send");
   const manage = me.abilities.includes("manage");
-  const [page = "", id] = hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  const path = hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  // The platform owner's pages about one tenant start with t/ and its number.
+  const tenant = platform && path[0] === "t" ? Number(path[1]) : undefined;
+  if (tenant) path.splice(0, 2);
+  lookAt(tenant);
+  const [page = "", id] = path;
   const menu = platform
-    ? ([["", "Tenants", Building2]] as const)
+    ? ([
+        ["", "Tenants", Building2],
+        ["reports", "Reports", ChartNoAxesColumn],
+        ["messages", "Messages", MessageSquareText],
+        ["problems", "Problems", TriangleAlert],
+      ] as const)
     : ([
         ["", "Home", House],
         ...(can
@@ -168,34 +239,50 @@ function App() {
           me={me}
           reload={reload}
           leave={() => {
-            go("");
+            location.hash = "#/";
             set(null);
           }}
         />
       );
+    if (tenant && id && page === "numbers")
+      return <GroupPage key={hash} id={id === "blocked" ? id : Number(id)} />;
+    if (tenant && id && page === "reports")
+      return <SendDetail key={hash} id={Number(id)} can={false} />;
+    if (tenant)
+      return (
+        <TenantPage
+          key={tenant}
+          id={tenant}
+          tab={page === "reports" ? "" : page}
+        />
+      );
+    if (platform && page === "reports") return <Reports key="all" owner />;
+    if (platform && page === "messages") return <Messages />;
+    if (platform && page === "problems") return <Problems />;
     if (platform) return <Tenants />;
     if (page === "send" && can) return <SendPage key={hash} manage={manage} />;
     if (page === "numbers" && can)
       return id ? (
         <GroupPage key={id} id={id === "blocked" ? id : Number(id)} />
       ) : (
-        <Numbers />
+        <Numbers can />
       );
     if (page === "phones") return <Phones manage={manage} />;
     if (page === "reports")
       return id ? (
         <SendDetail key={id} id={Number(id)} can={can} />
       ) : (
-        <Reports />
+        <Reports lists={can} />
       );
     return <Home can={can} manage={manage} />;
   };
+  const here = tenant ? "" : page;
   const link = (key: string, name: string, Icon: typeof House) => (
     <a
       key={key}
       href={"#/" + key}
-      className={page === key ? "on" : ""}
-      aria-current={page === key ? "page" : undefined}
+      className={here === key ? "on" : ""}
+      aria-current={here === key ? "page" : undefined}
     >
       <Icon size={21} aria-hidden />
       <span>{name}</span>
@@ -211,7 +298,17 @@ function App() {
         {menu.map(([key, name, Icon]) => link(key, name, Icon))}
         {link("settings", "Settings", Settings2)}
       </nav>
-      <main>{view()}</main>
+      <main>
+        {me.visiting && (
+          <div className="visiting" role="status">
+            <span className="grow">
+              You are in <b>{me.account}</b>
+            </span>
+            <Button onClick={leaveTenant}>Back to my account</Button>
+          </div>
+        )}
+        {view()}
+      </main>
       <Toaster />
     </div>
   );

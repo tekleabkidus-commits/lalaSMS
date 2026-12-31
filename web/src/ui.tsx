@@ -6,10 +6,17 @@ import {
   type ReactNode,
 } from "react";
 import { BatteryCharging, BatteryMedium, Check as Tick, X } from "lucide-react";
-import { networks, request, SignedOut, type Phone, type Sim } from "./api";
+import {
+  networks,
+  page as place,
+  request,
+  SignedOut,
+  type Phone,
+  type Sim,
+} from "./api";
 
 export const go = (path: string) => {
-  location.hash = "#/" + path;
+  location.hash = place(path);
 };
 
 let announce: (text: string, bad?: boolean) => void = () => {};

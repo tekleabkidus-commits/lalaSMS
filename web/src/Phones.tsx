@@ -34,7 +34,10 @@ function Connect({ close, phones }: { close: () => void; phones: Phone[] }) {
         <>
           <ol className="steps">
             <li>
-              On the Android phone, open this address and install LalaSMS
+              On the Android phone, open this address and install LalaSMS.{" "}
+              <a href="/how-to-install.mp4" target="_blank">
+                Watch how
+              </a>
               <button
                 className="code"
                 onClick={() => copy(data.server + "/app")}
@@ -140,7 +143,7 @@ function SimSettings({ sim, close }: { sim: Sim; close: () => void }) {
   );
 }
 
-export function Phones({ manage }: { manage: boolean }) {
+export function Phones({ manage, part }: { manage: boolean; part?: boolean }) {
   const { data, error, load } = useLive<{ phones: Phone[] }>(
     "/console/phones",
     4,
@@ -157,7 +160,7 @@ export function Phones({ manage }: { manage: boolean }) {
   return (
     <>
       <div className="row between top">
-        <h1>Phones</h1>
+        {!part && <h1>Phones</h1>}
         {manage && (
           <Button kind="main" onClick={() => open(true)}>
             <Plus size={18} /> Connect a phone

@@ -49,12 +49,12 @@ class Phones
 
     public function index(Request $r)
     {
-        return ['phones' => self::list($r->user()->tenant_id)];
+        return ['phones' => self::list(Access::tenant())];
     }
 
     public function login(Request $r)
     {
-        $t = DB::table('tenants')->find($r->user()->tenant_id);
+        $t = DB::table('tenants')->find(Access::tenant());
 
         return response()->json(['username' => $t->phone_username, 'password' => decrypt($t->phone_password), 'server' => $r->getSchemeAndHttpHost()])
             ->header('Cache-Control', 'no-store');
@@ -63,7 +63,7 @@ class Phones
     /** New password for phones connected from now on. Connected phones keep working. */
     public function renew(Request $r)
     {
-        DB::table('tenants')->where('id', $r->user()->tenant_id)->update(['phone_password' => encrypt(Login::password())]);
+        DB::table('tenants')->where('id', Access::tenant())->update(['phone_password' => encrypt(Login::password())]);
         Access::audit('phone_login.renewed');
 
         return $this->login($r);
@@ -72,7 +72,7 @@ class Phones
     public function change(Request $r, int $id)
     {
         $d = $r->validate(['action' => 'required|in:pause,resume,rename,disconnect', 'name' => 'required_if:action,rename|string|max:60']);
-        $done = DB::table('devices')->where(['id' => $id, 'tenant_id' => $r->user()->tenant_id, 'revoked' => false])->update(match ($d['action']) {
+        $done = DB::table('devices')->where(['id' => $id, 'tenant_id' => Access::tenant(), 'revoked' => false])->update(match ($d['action']) {
             'pause' => ['paused' => true],
             'resume' => ['paused' => false],
             'rename' => ['name' => $d['name']],
@@ -98,7 +98,7 @@ class Phones
             $d += ['resting_until' => null, 'rests' => 0, 'streak' => 0, 'problem' => null];
         }
         abort_unless($d, 422);
-        abort_unless(DB::table('sims')->where('id', $id)->whereIn('device_id', DB::table('devices')->select('id')->where('tenant_id', $r->user()->tenant_id))->update($d), 404);
+        abort_unless(DB::table('sims')->where('id', $id)->whereIn('device_id', DB::table('devices')->select('id')->where('tenant_id', Access::tenant()))->update($d), 404);
         Access::audit('sim.changed', $id);
 
         return ['ok' => true];

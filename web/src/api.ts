@@ -5,6 +5,8 @@ export type Me = {
   account: string | null;
   abilities: ("view" | "send" | "manage" | "tenants")[];
   mfa: boolean;
+  /** The platform owner is working inside this tenant's account. */
+  visiting: boolean;
   timezone?: string;
   quiet_start: number | null;
   quiet_end: number | null;
@@ -56,6 +58,8 @@ export type Send = {
   created_at: string;
   sender: string | null;
   notice?: string | null;
+  tenant?: string;
+  tenant_id?: number;
 };
 export type Group = { id: number; name: string; numbers: number };
 export type Check = {
@@ -68,6 +72,29 @@ export type Check = {
   other: number;
 };
 
+export type Totals = Pick<
+  Send,
+  | "total"
+  | "sent"
+  | "failed"
+  | "unconfirmed"
+  | "waiting"
+  | "blocked"
+  | "cancelled"
+>;
+
+/** The tenant the platform owner is looking at. Its number is added to every address. */
+let looking: number | undefined;
+export const lookAt = (tenant?: number) => {
+  looking = tenant;
+};
+export const address = (path: string) =>
+  looking && path.startsWith("/console/") && !/[?&]tenant=/.test(path)
+    ? path + (path.includes("?") ? "&" : "?") + "tenant=" + looking
+    : path;
+export const page = (path: string) =>
+  "#/" + (looking ? `t/${looking}/` : "") + path;
+
 export class SignedOut extends Error {}
 
 let csrf = "";
@@ -79,7 +106,7 @@ export async function request<T = any>(
   const form = data instanceof FormData;
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(address(path), {
       method: data ? "POST" : "GET",
       headers: {
         Accept: "application/json",

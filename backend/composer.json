@@ -59,6 +59,11 @@
         },
         "platform": {
             "php": "8.3.37"
+        },
+        "audit": {
+            "ignore": {
+                "GHSA-2fvc-2hc6-3v92": "No fixed release yet. App\\Sending\\Numbers::guard refuses such files."
+            }
         }
     },
     "minimum-stability": "stable",

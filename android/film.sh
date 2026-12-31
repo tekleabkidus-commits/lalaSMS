@@ -50,56 +50,44 @@ demo enter; demo clock -e hhmm 1000; demo battery -e level 90 -e plugged false; 
 (cd backend && exec env PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:8100 -t public > /tmp/server.log 2>&1) &
 read -r username password < <(helper seed)
 
-echo "== Play Protect"
-adb shell am start -n com.android.vending/com.google.android.finsky.protect.activity.PlayProtectActivity; sleep 8; shot pp-a
-adb shell am start -a com.google.android.gms.settings.VERIFY_APPS_SETTINGS; sleep 8; shot pp-b
-tap "Settings" "Play Protect settings" && shot pp-settings
-adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell am start -n com.android.vending/.AssetBrowserActivity; sleep 12; shot play-home
-
-echo "== Download in Chrome"
-adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell am start -a android.intent.action.VIEW -d http://10.0.2.2:8100/app; sleep 12; shot chrome-first
-WAIT=6 tap "Use without an account" "Accept & continue" "Continue without an account"; shot chrome-2
-tap "No thanks" "Got it" "Not now" "No, thanks"; shot chrome-3
-adb shell am start -a android.intent.action.VIEW -d http://10.0.2.2:8100/app; sleep 8; shot chrome-download
-WAIT=6 tap "Download anyway" "Download" "Keep" "Continue"; shot chrome-after
-WAIT=6 tap "Open" "Open file"; shot chrome-open
-WAIT=5 tap "Settings"; shot unknown-settings
-WAIT=3 tap "Allow from this source"; shot unknown-on
-adb shell input keyevent KEYCODE_BACK; sleep 4; shot install
-WAIT=8 tap "Install"; shot installing; sleep 12; shot install-after
-tap "More details" && shot install-more
-WAIT=12 tap "Install anyway" "Install without scanning"; shot installed
+cp android/app/build/outputs/apk/trial/app-trial.apk backend/public/lalasms.apk
+echo "== Install with Play Protect on"
+adb shell am start -a android.intent.action.VIEW -d http://10.0.2.2:8100/app; sleep 12
+WAIT=6 tap "Use without an account"; tap "No thanks"; sleep 2
+WAIT=8 tap "Download anyway"; WAIT=6 tap "Open"; WAIT=5 tap "Settings"; WAIT=5 tap "Allow from this source"; shot ask
+WAIT=4 tap "Install"; shot scan1; sleep 6; shot scan2; sleep 15; shot scan3
+if tap "More details"; then shot scan-more; fi
+WAIT=15 tap "Install anyway" "Install without scanning" "Don't send" "Install"; shot installed
 adb shell pm list packages | grep lalasms
-adb install android/app/build/outputs/apk/trial/app-trial.apk >/dev/null 2>&1
 
-echo "== App info"
-if ! adb shell pm list packages | grep -q 'et.lalasms$'; then adb push backend/public/lalasms.apk /data/local/tmp/l.apk; adb shell pm install -i com.android.chrome --install-reason 4 -r /data/local/tmp/l.apk; fi
-adb shell am start -W -n et.lalasms/et.lalasms.MainActivity; sleep 8; shot app-first
-adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:et.lalasms; sleep 5; shot info-a
-tap "More options" && shot info-menu-a; adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell cmd appops set et.lalasms ACCESS_RESTRICTED_SETTINGS deny; adb shell cmd appops get et.lalasms | head -20
-adb shell am force-stop com.android.settings; adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:et.lalasms; sleep 5; shot info-b
-tap "More options" && shot info-menu
-tap "Allow restricted settings" && shot info-allowed
-adb shell am start -a android.settings.MANAGE_DEFAULT_APPS_SETTINGS; sleep 5; shot defaults
-
-echo "== The app itself"
+echo "== Restricted settings"
 a=et.lalasms.trial
-adb shell am start -W -n $a/et.lalasms.MainActivity; sleep 8; shot connect
+adb shell pm grant $a android.permission.POST_NOTIFICATIONS
+WAIT=8 tap "Open" || adb shell am start -W -n $a/et.lalasms.MainActivity; sleep 6; shot opened
 tap "Use another server"
 tap "Server address"; adb shell input keyevent KEYCODE_MOVE_END
 for _ in $(seq 45); do echo "input keyevent 67"; done | adb shell
 adb shell input text "http://10.0.2.2:8100"; adb shell input keyevent KEYCODE_BACK; sleep 1
 tap "Username"; adb shell input text "$username"; adb shell input keyevent KEYCODE_BACK; sleep 1
-tap "Password"; adb shell input text "$password"; adb shell input keyevent KEYCODE_BACK; sleep 1; shot typed
-WAIT=8 tap "Connect"; shot step1
-WAIT=5 tap "Continue"; shot role
-tap "LalaSMS" "LalaSMS trial"; shot role-picked
-WAIT=5 tap "Set as default"; shot step2
-WAIT=5 tap "Continue"; shot perm1
-for i in 2 3 4; do tap "Allow" && shot perm$i; done
-WAIT=5 tap "Continue"; shot battery
-WAIT=8 tap "Allow"; shot ready
+tap "Password"; adb shell input text "$password"; adb shell input keyevent KEYCODE_BACK; sleep 1
+WAIT=8 tap "Connect"; shot r-step1
+WAIT=6 tap "Continue"; shot r-blocked
+tap "OK" "Got it" "Close" "Cancel"; sleep 2; shot r-after
+WAIT=6 tap "Open App info"; shot r-info
+adb shell cmd appops get $a | grep -i restrict
+tap "More options" "More" || { adb shell input tap 1003 213; sleep 3; }
+shot r-menu
+WAIT=5 tap "Allow restricted settings"; shot r-allowed
+adb shell input keyevent KEYCODE_BACK; sleep 4; shot r-back
+WAIT=6 tap "Continue"; shot r-role
+tap "LalaSMS"; shot r-picked
+WAIT=6 tap "Set as default"; shot r-step2
+WAIT=6 tap "Continue"; shot r-perm; for i in 1 2 3; do tap "Allow" && shot r-perm$i; done
+WAIT=6 tap "Continue"; shot r-battery; WAIT=8 tap "Allow"; shot r-ready
+
+echo "== The Play Protect switch"
+adb shell am start -a com.google.android.gms.settings.VERIFY_APPS_SETTINGS; sleep 10; shot pp-home
+adb shell input tap 1014 213; sleep 4; shot pp-switch
+WAIT=4 tap "Scan apps with Play Protect" "Scan apps with Google Play Protect"; shot pp-ask
+WAIT=4 tap "Turn off" "OK" "Pause" "Pause app scanning"; shot pp-off
 adb emu kill

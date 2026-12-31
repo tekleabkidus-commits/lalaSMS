@@ -39,7 +39,7 @@ class AccountTest extends TestCase
 
     public function test_existing_groups_and_tenants_are_carried_over(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
         $t = DB::table('tenants')->insertGetId(['name' => 'Old']);
         DB::table('contacts')->insert([['tenant_id' => $t, 'phone' => '+251911000001', 'name' => 'A', 'group_name' => 'VIP'], ['tenant_id' => $t, 'phone' => '+251911000002', 'name' => 'B', 'group_name' => '']]);
         $this->artisan('migrate')->assertSuccessful();
