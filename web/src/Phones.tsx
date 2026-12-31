@@ -11,6 +11,7 @@ import {
   toast,
   useLive,
 } from "./ui";
+import { HowToLink } from "./Front";
 
 function Connect({ close, phones }: { close: () => void; phones: Phone[] }) {
   const { data, error, load } = useLive<{
@@ -35,9 +36,7 @@ function Connect({ close, phones }: { close: () => void; phones: Phone[] }) {
           <ol className="steps">
             <li>
               On the Android phone, open this address and install LalaSMS.{" "}
-              <a href="/how-to-install.mp4" target="_blank">
-                Watch how
-              </a>
+              <HowToLink>Watch how</HowToLink>
               <button
                 className="code"
                 onClick={() => copy(data.server + "/app")}

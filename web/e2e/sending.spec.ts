@@ -109,12 +109,33 @@ test("a tenant connects phones and sends to everyone", async ({
     extraHTTPHeaders: { Accept: "application/json" },
   });
   const signIn = async (email: string, password: string) => {
+    if (!(await page.getByLabel("Email").isVisible()))
+      await page.getByRole("link", { name: "Sign in", exact: true }).click();
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   };
 
   await page.goto("/");
+  await expect(page.getByRole("link", { name: "Download app" })).toBeVisible();
+  await shot(page, "00-front");
+  await page.getByRole("button", { name: "Watch", exact: true }).click();
+  await expect(page.locator("video")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator("video").evaluate((v: HTMLVideoElement) => v.readyState),
+    )
+    .toBeGreaterThan(0);
+  await shot(page, "00-video");
+  const [video] = await Promise.all([
+    page.waitForEvent("download"),
+    page
+      .getByRole("dialog")
+      .getByRole("link", { name: "Download video" })
+      .click(),
+  ]);
+  expect(video.suggestedFilename()).toBe("LalaSMS how to install.mp4");
+  await page.getByRole("button", { name: "Close" }).click();
   await signIn("owner@example.com", "not the password");
   await expect(page.getByRole("alert")).toHaveText(
     "Wrong email, password or code.",
@@ -137,7 +158,7 @@ test("a tenant connects phones and sends to everyone", async ({
   await page.getByRole("button", { name: "Sign out" }).click();
 
   // A company makes its own account.
-  await page.getByRole("button", { name: "Register your company" }).click();
+  await page.getByRole("link", { name: "Register", exact: true }).click();
   await page.getByLabel("Company name").fill("Selam Shop");
   await page.getByLabel("Email").fill("selam@example.com");
   await page.getByLabel("Your new password").fill("selam password 1");
@@ -311,6 +332,7 @@ test("a tenant connects phones and sends to everyone", async ({
   if (shots) {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [path, name] of [
+      ["settings", "o-settings"],
       ["", "o-tenants"],
       ["reports", "o-reports"],
       ["problems", "o-problems"],
@@ -328,6 +350,22 @@ test("a tenant connects phones and sends to everyone", async ({
   }
   await page.goto("/#/settings");
   await page.getByRole("button", { name: "Sign out" }).click();
+  if (shots) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [path, name] of [
+      ["", "f-front"],
+      ["login", "f-login"],
+      ["register", "f-register"],
+    ]) {
+      await page.goto("/#/" + path);
+      await page.waitForTimeout(500);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(390);
+      await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+    }
+    await page.goto("/#/");
+  }
   await signIn("yes@example.com", "tenant password 1");
   await expect(
     page.getByRole("link", { name: "Send", exact: true }),

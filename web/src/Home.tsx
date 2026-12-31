@@ -1,6 +1,7 @@
 import { number, plural, type Phone, type Send } from "./api";
 import { Button, go, Loading, useLive } from "./ui";
 import { SendRow } from "./Reports";
+import { HowToLink } from "./Front";
 
 export function Home({ can, manage }: { can: boolean; manage: boolean }) {
   const { data, error } = useLive<{
@@ -32,6 +33,9 @@ export function Home({ can, manage }: { can: boolean; manage: boolean }) {
             Connect a phone
           </Button>
         )}
+        <p>
+          <HowToLink>Watch how to install the app</HowToLink>
+        </p>
       </div>
     );
   return (

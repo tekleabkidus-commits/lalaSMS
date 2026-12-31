@@ -14,7 +14,8 @@ import {
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/noto-sans-ethiopic";
 import { lookAt, request, type Me } from "./api";
-import { Button, Form, Toaster } from "./ui";
+import { Button, Toaster } from "./ui";
+import { Front } from "./Front";
 import { Home } from "./Home";
 import { SendPage } from "./Send";
 import { Reports, SendDetail } from "./Reports";
@@ -23,164 +24,6 @@ import { Phones } from "./Phones";
 import { Settings } from "./Settings";
 import { leaveTenant, Messages, Problems, TenantPage, Tenants } from "./Owner";
 import "./style.css";
-
-function Login({ done }: { done: () => void }) {
-  const query = new URLSearchParams(location.search);
-  const token = query.get("token");
-  const [mode, set] = useState<"in" | "forgot" | "sent" | "register">("in");
-  return (
-    <main className="login">
-      <img src="/lala.svg" alt="" width={56} height={56} />
-      <h1>LalaSMS</h1>
-      {token ? (
-        <Form
-          action="Set new password"
-          submit={async (d) => {
-            await request("/reset", {
-              ...d,
-              token,
-              email: query.get("email"),
-              password_confirmation: d.password,
-            });
-            location.href = "/";
-          }}
-        >
-          <label className="field">
-            New password
-            <input
-              name="password"
-              type="password"
-              minLength={10}
-              required
-              autoComplete="new-password"
-            />
-            <small className="muted">At least 10 characters</small>
-          </label>
-        </Form>
-      ) : mode === "sent" ? (
-        <p>If this email has an account, a reset link is on its way.</p>
-      ) : mode === "register" ? (
-        <Form
-          key="register"
-          action="Create account"
-          submit={async (d) => {
-            await request("/register", d);
-            done();
-          }}
-        >
-          <label className="field">
-            Company name
-            <input
-              name="name"
-              required
-              maxLength={100}
-              autoComplete="organization"
-            />
-          </label>
-          <label className="field">
-            Email
-            <input name="email" type="email" required autoComplete="username" />
-          </label>
-          <label className="field">
-            Your new password
-            <input
-              name="password"
-              type="password"
-              minLength={10}
-              required
-              autoComplete="new-password"
-            />
-            <small className="muted">
-              At least 10 characters. You sign in with it.
-            </small>
-          </label>
-          <label className="field">
-            Registration password
-            <input
-              name="code"
-              required
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-            <small className="muted">The one LalaSMS gave you.</small>
-          </label>
-          <p className="muted">
-            The LalaSMS owner can see your messages, numbers and reports, and
-            can open your account to help you.
-          </p>
-        </Form>
-      ) : mode === "forgot" ? (
-        <Form
-          action="Send reset link"
-          submit={async (d) => {
-            await request("/forgot", d);
-            set("sent");
-          }}
-        >
-          <label className="field">
-            Email
-            <input name="email" type="email" required autoComplete="username" />
-          </label>
-        </Form>
-      ) : (
-        <Form
-          action="Sign in"
-          submit={async (d) => {
-            try {
-              await request("/login", d);
-            } catch (e) {
-              throw /unauth|401/i.test((e as Error).message)
-                ? Error("Wrong email, password or code.")
-                : e;
-            }
-            done();
-          }}
-        >
-          <label className="field">
-            Email
-            <input name="email" type="email" required autoComplete="username" />
-          </label>
-          <label className="field">
-            Password
-            <input
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-            />
-          </label>
-          <details>
-            <summary>I use two-step sign-in</summary>
-            <label className="field">
-              6-digit code
-              <input
-                name="otp"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-              />
-            </label>
-          </details>
-        </Form>
-      )}
-      {!token && mode !== "sent" && (
-        <p className="row between">
-          <button
-            className="link"
-            onClick={() => set(mode === "in" ? "register" : "in")}
-          >
-            {mode === "in" ? "Register your company" : "Back to sign in"}
-          </button>
-          {mode === "in" && (
-            <button className="link" onClick={() => set("forgot")}>
-              Forgot password?
-            </button>
-          )}
-        </p>
-      )}
-    </main>
-  );
-}
 
 function App() {
   const [me, set] = useState<Me | null>();
@@ -198,7 +41,8 @@ function App() {
   if (me === undefined) return <p className="login muted">Loading…</p>;
   if (!me)
     return (
-      <Login
+      <Front
+        hash={hash}
         done={() => {
           location.hash = "#/";
           reload();
