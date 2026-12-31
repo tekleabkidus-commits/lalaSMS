@@ -57,7 +57,7 @@ WAIT=6 tap "Use without an account"; tap "No thanks"; sleep 2
 WAIT=8 tap "Download anyway"; WAIT=6 tap "Open"; WAIT=5 tap "Settings"; WAIT=5 tap "Allow from this source"; shot ask
 WAIT=4 tap "Install"; shot scan1; sleep 6; shot scan2; sleep 15; shot scan3
 if tap "More details"; then shot scan-more; fi
-WAIT=15 tap "Install anyway" "Install without scanning" "Don't send" "Install"; shot installed
+adb shell input tap 240 1505; sleep 15; shot installed
 adb shell pm list packages | grep lalasms
 
 echo "== Restricted settings"
@@ -82,12 +82,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 4; shot r-back
 WAIT=6 tap "Continue"; shot r-role
 tap "LalaSMS"; shot r-picked
 WAIT=6 tap "Set as default"; shot r-step2
-WAIT=6 tap "Continue"; shot r-perm; for i in 1 2 3; do tap "Allow" && shot r-perm$i; done
+WAIT=6 tap "Continue"; shot r-perm; for i in 1 2 3; do tap "Allow" "While using the app" && shot r-perm$i; done
 WAIT=6 tap "Continue"; shot r-battery; WAIT=8 tap "Allow"; shot r-ready
 
-echo "== The Play Protect switch"
-adb shell am start -a com.google.android.gms.settings.VERIFY_APPS_SETTINGS; sleep 10; shot pp-home
-adb shell input tap 1014 213; sleep 4; shot pp-switch
-WAIT=4 tap "Scan apps with Play Protect" "Scan apps with Google Play Protect"; shot pp-ask
-WAIT=4 tap "Turn off" "OK" "Pause" "Pause app scanning"; shot pp-off
 adb emu kill
