@@ -302,6 +302,23 @@ test("a tenant connects phones and sends to everyone", async ({
   await page.getByRole("tab", { name: "Contact groups" }).click();
   await page.getByRole("button", { name: "New group" }).click();
   await page.getByLabel("Group name").fill("Customers");
+  const [sample] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Sample Excel" }).click(),
+  ]);
+  expect(sample.suggestedFilename()).toBe("LalaSMS sample numbers.xlsx");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "sample.xlsx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: readFileSync(await sample.path()),
+  });
+  await expect(page.getByText("5 valid numbers")).toBeVisible();
+  await expect(page.getByText("not valid")).toBeHidden();
+  await shot(page, "15-new-group");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, "15-new-group-phone");
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('input[type="file"]').setInputFiles({
     name: "customers.csv",
     mimeType: "text/csv",

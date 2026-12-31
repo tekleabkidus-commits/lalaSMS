@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkPlus, FileUp, Trash2 } from "lucide-react";
+import { Download, BookmarkPlus, FileUp, Trash2 } from "lucide-react";
 import {
   duration,
   networks,
@@ -92,6 +92,13 @@ export function NumberInput({
             Remove file
           </Button>
         )}
+        <a
+          className="btn"
+          href="/sample-numbers.xlsx"
+          download="LalaSMS sample numbers.xlsx"
+        >
+          <Download size={17} /> Sample Excel
+        </a>
       </div>
       <p className="muted" role="status">
         {error ? (
@@ -115,7 +122,7 @@ export function NumberInput({
         ) : text.trim() || file ? (
           "Checking…"
         ) : (
-          "One number per line. Names are not needed."
+          "One number per line. Names are not needed. For Excel, download the sample and put your numbers in it."
         )}
       </p>
     </div>

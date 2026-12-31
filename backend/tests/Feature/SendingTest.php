@@ -348,6 +348,13 @@ class SendingTest extends TestCase
         $this->postJson('/console/groups', ['name' => 'Empty', 'numbers' => 'none'])->assertUnprocessable();
     }
 
+    public function test_the_sample_excel_people_download_can_be_uploaded_again(): void
+    {
+        copy(public_path('sample-numbers.xlsx'), $path = tempnam(sys_get_temp_dir(), 'x').'.xlsx');
+        $this->actingAs($this->owner)->post('/console/numbers/check', ['file' => new UploadedFile($path, 'list.xlsx', null, null, true)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['valid' => 5, 'invalid' => 0, 'ethio' => 3, 'safaricom' => 2]);
+    }
+
     public function test_an_excel_file_made_to_hang_the_server_is_refused(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'x').'.xlsx';
